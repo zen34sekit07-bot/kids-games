@@ -1672,11 +1672,13 @@ function buildTarget(idx, showIntro){
       mud: (rand()<0.12 ? 0.5+rand()*0.2 : 0.72+rand()*0.28), foam: 0 };
     /* 泥レイヤー（質感: 濡れた泥の不規則な塊＋飛び散り＋ツヤ）— canvas描画用データとして保持 */
     cell.mudBlobs = [];
-    for(let i=0;i<3;i++){
+    /* 塊はセル(16)より大きく取り、隣のセルの塊と重なって隙間なく覆う（対象の丸見え防止） */
+    const blobDefs = [ {r:12.6,off:3.5}, {r:10.4,off:7}, {r:9.4,off:7.5}, {r:8.0,off:9.5}, {r:7.0,off:10} ];
+    for(const bd of blobDefs){
       const pts = [];
-      for(let k=0;k<8;k++) pts.push(0.72 + rand()*0.52); /* 輪郭の半径ゆらぎ（真円にしない） */
-      cell.mudBlobs.push({ dx:(rand()-0.5)*9, dy:(rand()-0.5)*9,
-        r: i===0 ? 9.5 : 5.5+rand()*3.5,
+      for(let k=0;k<8;k++) pts.push(0.78 + rand()*0.46); /* 輪郭の半径ゆらぎ（真円にしない） */
+      cell.mudBlobs.push({ dx:(rand()-0.5)*2*bd.off, dy:(rand()-0.5)*2*bd.off,
+        r: bd.r * (0.9 + rand()*0.25),
         rot: rand()*Math.PI, pts,
         fill: MUD_FILLS[Math.floor(rand()*MUD_FILLS.length)] });
     }
@@ -2074,8 +2076,9 @@ function drawCanvas(now){
   const t = now/1000, cs = curScale;
   for(const cell of cells){
     if(cell.mud > 0.02){
-      const ms = (0.45 + 0.55*cell.mud) * cs;
-      ctx.globalAlpha = cell.mud;
+      const ms = (0.72 + 0.28*cell.mud) * cs;
+      const mAlpha = Math.min(1, 0.12 + cell.mud*1.35);
+      ctx.globalAlpha = mAlpha;
       for(const b of cell.mudBlobs){
         const bx = cell.rx + b.dx*cs, by = cell.ry + b.dy*cs, br = b.r*ms;
         ctx.fillStyle = b.fill;
@@ -2083,20 +2086,20 @@ function drawCanvas(now){
         /* 濡れたツヤ（左上に柔らかい光沢） */
         ctx.save();
         ctx.translate(bx - br*0.32, by - br*0.38); ctx.rotate(-0.35);
-        ctx.globalAlpha = cell.mud * 0.20;
+        ctx.globalAlpha = mAlpha * 0.22;
         ctx.fillStyle = "#ffedd5";
         ctx.beginPath(); ctx.ellipse(0, 0, br*0.46, br*0.22, 0, 0, TAU); ctx.fill();
         ctx.restore();
-        ctx.globalAlpha = cell.mud;
+        ctx.globalAlpha = mAlpha;
       }
       /* 泥はね */
       for(const s of cell.splats){
-        ctx.globalAlpha = cell.mud * s.op;
+        ctx.globalAlpha = mAlpha * s.op;
         ctx.fillStyle = s.fill;
         ctx.beginPath(); ctx.arc(cell.rx + s.dx*cs, cell.ry + s.dy*cs, s.r*cs, 0, TAU); ctx.fill();
       }
       for(const sp of cell.specks){
-        ctx.globalAlpha = cell.mud * sp.op;
+        ctx.globalAlpha = mAlpha * sp.op;
         ctx.fillStyle = sp.fill;
         ctx.beginPath(); ctx.arc(cell.rx + sp.dx*cs, cell.ry + sp.dy*cs, sp.r*cs, 0, TAU); ctx.fill();
       }
