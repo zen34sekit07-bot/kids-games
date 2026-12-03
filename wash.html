@@ -1,0 +1,2637 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ピカピカおそうじ</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { overscroll-behavior:none; }
+  body {
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",sans-serif;
+    background:linear-gradient(180deg,#b3e5fc 0%,#e1f5fe 55%,#c8e6c9 100%);
+    min-height:100vh; height:100dvh; color:#37474f; user-select:none; -webkit-user-select:none;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  #app { width:100%; max-width:430px; padding:8px 10px 10px; height:100%; display:flex; flex-direction:column; align-items:center; }
+  header { width:100%; display:flex; align-items:center; gap:8px; position:relative; }
+  #title {
+    font-size:11px; font-weight:900; letter-spacing:.02em; color:#0277bd; line-height:1.2;
+    text-shadow:0 1px 0 #ffffff, 0 2px 5px rgba(2,119,189,.25); white-space:nowrap; text-align:center; flex:none;
+  }
+  /* ヘッダー左上のカテゴリ選択ボタン（丸ボタン＋ラベル） */
+  .catBtn {
+    width:46px; height:46px; border-radius:50%; border:3px solid #ffffff; flex:none;
+    background:linear-gradient(180deg,#ffffff,#dff3ff); cursor:pointer; font-family:inherit;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+    box-shadow:0 2px 6px rgba(0,0,0,.12); padding:0; line-height:1;
+  }
+  .catBtn .catEmoji { font-size:19px; line-height:1.05; }
+  .catBtn .catLabel { font-size:8.5px; font-weight:900; color:#0277bd; letter-spacing:-.02em; }
+  .catBtn.on { border-color:#ffd54f; background:linear-gradient(180deg,#fff8e1,#ffe082); box-shadow:0 0 0 2px #ffb300, 0 2px 6px rgba(0,0,0,.15); }
+  .catBtn:active { transform:scale(.92); }
+  #title .c1{ color:#ff5d5d; } #title .c2{ color:#ff9f2e; } #title .c3{ color:#f5b800; }
+  #title .c4{ color:#39c26d; } #title .c5{ color:#2ea6ff; } #title .c6{ color:#7a5cff; }
+  #title .c7{ color:#ff6ec7; } #title .c8{ color:#ff5d5d; }
+  #meterWrap { flex:1; display:flex; align-items:center; gap:5px; background:rgba(255,255,255,.75);
+    border:2px solid #ffffff; border-radius:999px; padding:4px 8px; box-shadow:0 2px 6px rgba(0,0,0,.08); }
+  #meterEmoji { font-size:17px; }
+  #meter { flex:1; height:14px; background:#eceff1; border-radius:999px; overflow:hidden; }
+  #meterFill { height:100%; width:0%; border-radius:999px;
+    background:linear-gradient(90deg,#81d4fa,#29b6f6); transition:width .25s ease; }
+  #meterFill.clean { background:linear-gradient(90deg,#fff59d,#ffd54f); }
+  #meterStar { font-size:17px; filter:grayscale(1); opacity:.45; transition:all .3s; }
+  #meterStar.on { filter:none; opacity:1; transform:scale(1.3) rotate(15deg); }
+  #muteBtn { width:40px; height:40px; border-radius:50%; border:3px solid #ffffff; background:#fff;
+    font-size:21px; box-shadow:0 2px 6px rgba(0,0,0,.12); cursor:pointer; flex:none; font-size:18px; }
+  #msg { margin-top:6px; font-size:16px; font-weight:900; color:#455a64; text-align:center; min-height:23px; }
+  #stage { position:relative; width:100%; flex:1; min-height:0; margin-top:4px; border-radius:22px; overflow:hidden;
+    box-shadow:0 6px 18px rgba(2,119,189,.18); border:3px solid #ffffff; background:#b3e5fc; }
+  #scene, #sceneTop, #cv { position:absolute; inset:0; display:block; width:100%; height:100%; }
+  #sceneTop { touch-action:none; }
+  #fxLayer { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .fallingStar { position:absolute; top:-40px; animation:starFall 1.8s ease-in forwards; }
+  @keyframes starFall {
+    0% { transform:translateY(0) rotate(0deg); opacity:0; }
+    12% { opacity:1; }
+    100% { transform:translateY(80vh) rotate(330deg); opacity:.85; }
+  }
+  .sparkle { position:absolute; pointer-events:none; line-height:1; }
+  /* フェーズの大きな説明文字 */
+  #phaseBig {
+    position:absolute; left:50%; top:42%; z-index:5; pointer-events:none;
+    transform:translate(-50%,-50%) scale(.55); opacity:0;
+    font-size:40px; font-weight:900; text-align:center; line-height:1.25; white-space:nowrap;
+    color:#0277bd;
+    text-shadow:0 3px 0 #fff, 3px 0 0 #fff, -3px 0 0 #fff, 0 -3px 0 #fff,
+      0 0 22px rgba(255,255,255,.9), 0 8px 18px rgba(0,60,110,.35);
+    transition:opacity .28s ease, transform .28s ease;
+  }
+  #phaseBig.show { opacity:1; transform:translate(-50%,-50%) scale(1); animation:bigBounce .55s cubic-bezier(.2,1.6,.4,1); }
+  /* クリア時に「何だったか」を名前で見せるカード */
+  #clearName {
+    position:absolute; left:50%; bottom:16px; z-index:6; pointer-events:none;
+    transform:translateX(-50%) scale(.5); opacity:0;
+    /* 長い名前でもカードが画面幅からはみ出さないようにする（文字サイズはJSで自動調整） */
+    max-width:94%; box-sizing:border-box;
+    background:#ffffff; border:4px solid #ffd54f; border-radius:999px;
+    padding:9px 22px 11px; white-space:nowrap;
+    font-size:31px; font-weight:900; color:#37474f; letter-spacing:.03em;
+    box-shadow:0 6px 0 rgba(249,168,37,.55), 0 12px 24px rgba(0,60,110,.28);
+    transition:opacity .25s ease, transform .25s ease;
+  }
+  #clearName.show { opacity:1; transform:translateX(-50%) scale(1); animation:bigBounce2 .55s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes bigBounce2 {
+    0% { transform:translateX(-50%) scale(.4); }
+    60% { transform:translateX(-50%) scale(1.12); }
+    100% { transform:translateX(-50%) scale(1); }
+  }
+  #clearName .cn-emoji { margin-right:8px; }
+  #clearName .cn-name { color:#e65100; }
+  @keyframes bigBounce {
+    0% { transform:translate(-50%,-50%) scale(.4); }
+    60% { transform:translate(-50%,-50%) scale(1.13); }
+    100% { transform:translate(-50%,-50%) scale(1); }
+  }
+  /* 泡・汚れ・パーティクルは canvas (#cv) に統合描画する（セル単位のCSSアニメーションは廃止） */
+  #targetAll.bounce { transform-box:fill-box; transform-origin:center bottom; animation:bounceY .45s ease 2; }
+  @keyframes bounceY { 0%,100% { transform:translateY(0); } 35% { transform:translateY(-13px); } 65% { transform:translateY(0); } 82% { transform:translateY(-6px); } }
+  #nextBtn, #chooseBtn { margin-top:14px; height:60px; padding:0 34px; border-radius:999px; border:4px solid #ffffff;
+    background:linear-gradient(180deg,#66bb6a,#43a047); color:#fff; font-family:inherit; font-size:23px; font-weight:900;
+    box-shadow:0 5px 0 #2e7d32, 0 8px 16px rgba(0,0,0,.18); cursor:pointer; animation:btnPulse .55s ease-in-out infinite alternate; }
+  #nextBtn:active, #chooseBtn:active { transform:translateY(3px); }
+  @keyframes btnPulse { from { transform:scale(1); } to { transform:scale(1.06); } }
+  .hidden { display:none !important; }
+  #hint { margin-top:6px; font-size:12px; color:#78909c; font-weight:700; }
+
+  /* ================= タイトル画面（つなげてパズルと同デザイン） ================= */
+  #title-screen {
+    position:fixed; inset:0; z-index:40; overflow:hidden;
+    background:linear-gradient(180deg, #3f9be0 0%, #6fc0f2 34%, #a5dcf9 62%, #d8f3ff 100%);
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+    transition:opacity .45s ease;
+  }
+  #title-screen.hide { opacity:0; pointer-events:none; }
+  .cloud {
+    position:absolute; left:0; border-radius:999px; opacity:.97;
+    background:linear-gradient(180deg, #ffffff 52%, #d9efff 100%);
+    box-shadow:inset 0 -9px 13px rgba(110,165,220,.38), inset 0 5px 8px rgba(255,255,255,1);
+    filter:drop-shadow(0 6px 8px rgba(70,130,185,.30));
+    animation-name:cloudDrift; animation-timing-function:linear; animation-iteration-count:infinite;
+  }
+  .cloud::before, .cloud::after { content:""; position:absolute; border-radius:50%; }
+  .cloud::before { background:linear-gradient(180deg, #ffffff 55%, #e4f2fe 100%); box-shadow:inset 0 -7px 10px rgba(110,165,220,.30); }
+  .cloud::after  { background:linear-gradient(180deg, #ffffff 55%, #e0f0fd 100%); box-shadow:inset 0 -6px 9px rgba(110,165,220,.30); }
+  .cloud::before { width:52%; height:190%; left:13%; top:-95%; }
+  .cloud::after  { width:34%; height:125%; right:13%; top:-55%; }
+  @keyframes cloudDrift { from { transform:translateX(-45vw); } to { transform:translateX(115vw); } }
+  .title-inner { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; padding:9vh 8px 0; }
+  #game-title {
+    margin:0; font-weight:900; white-space:nowrap; line-height:1.15;
+    font-size:clamp(32px, 11vw, 92px); letter-spacing:.01em;
+  }
+  #game-title span {
+    display:inline-block; position:relative;
+    -webkit-text-stroke:.05em currentColor;
+    text-shadow:
+      2.6px 0 0 #fff, -2.6px 0 0 #fff, 0 2.6px 0 #fff, 0 -2.6px 0 #fff,
+      2.6px 2.6px 0 #fff, -2.6px 2.6px 0 #fff, 2.6px -2.6px 0 #fff, -2.6px -2.6px 0 #fff,
+      0 11px 13px rgba(22,75,135,.55);
+    animation:titleBounce 1.7s ease-in-out infinite;
+  }
+  #game-title span::after {
+    content:attr(data-ch); position:absolute; left:0; top:0; pointer-events:none;
+    text-shadow:none; -webkit-text-stroke:0;
+    background:linear-gradient(180deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.30) 42%, rgba(255,255,255,0) 62%);
+    -webkit-background-clip:text; background-clip:text;
+    color:transparent; -webkit-text-fill-color:transparent;
+  }
+  @keyframes titleBounce {
+    0%, 100% { transform:translateY(0) rotate(-1.5deg); }
+    50% { transform:translateY(-11px) rotate(1.5deg); }
+  }
+  #title-hint {
+    margin-top:12px; white-space:nowrap; line-height:1.2;
+    font-size:clamp(19px, 5.8vw, 36px); font-weight:900; letter-spacing:.05em;
+  }
+  #title-hint span {
+    display:inline-block; color:#1663a6;
+    -webkit-text-stroke:.045em #1663a6;
+    text-shadow:
+      2px 0 0 #fff, -2px 0 0 #fff, 0 2px 0 #fff, 0 -2px 0 #fff,
+      2px 2px 0 #fff, -2px 2px 0 #fff, 2px -2px 0 #fff, -2px -2px 0 #fff,
+      0 6px 8px rgba(22,75,135,.45);
+    animation:hintWave 1.5s ease-in-out infinite;
+  }
+  @keyframes hintWave { 0%, 55%, 100% { transform:translateY(0); } 27% { transform:translateY(-9px); } }
+  #bubble-field { position:absolute; left:0; right:0; top:26%; bottom:3%; z-index:2; display:flex; flex-direction:column; align-items:center; }
+  #deco-field { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden; }
+  .bubble {
+    position:absolute; width:var(--bs, 210px); height:var(--bs, 210px); border-radius:50%; border:none; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; padding:0;
+    background:
+      radial-gradient(circle at 33% 27%, rgba(255,255,255,.95) 0%, rgba(255,255,255,.38) 17%, rgba(255,255,255,0) 42%),
+      radial-gradient(circle at 50% 50%, rgba(190,230,255,.16) 52%, rgba(150,205,255,.28) 80%, rgba(255,255,255,.55) 95%, rgba(170,215,255,.6) 100%);
+    box-shadow: inset 0 0 26px rgba(255,255,255,.35), inset -9px -13px 22px rgba(120,180,240,.28), 0 12px 24px rgba(30,90,150,.20);
+    animation:bubbleDrift 5s ease-in-out infinite alternate;
+  }
+  .bubble::after {
+    content:""; position:absolute; right:16%; bottom:13%; width:26%; height:15%;
+    border-radius:50%; background:rgba(255,255,255,.35); transform:rotate(-24deg);
+  }
+  .bubble .bic { font-size:calc(var(--bs, 210px) * .44); line-height:1; pointer-events:none; filter:drop-shadow(0 2px 3px rgba(20,60,110,.35)); transform:rotate(var(--tilt, 0deg)); }
+  @keyframes bubbleDrift { from { transform:translateY(-10px); } to { transform:translateY(12px); } }
+  .bubble.pop { animation:bubblePop .18s ease-in forwards; }
+  @keyframes bubblePop { 35% { transform:scale(1.22); opacity:.95; } 100% { transform:scale(1.75); opacity:0; } }
+  .deco {
+    position:absolute; border-radius:50%; pointer-events:auto; cursor:pointer;
+    background:
+      radial-gradient(circle at 33% 27%, rgba(255,255,255,.9) 0%, rgba(255,255,255,.34) 18%, rgba(255,255,255,0) 44%),
+      radial-gradient(circle at 50% 50%, rgba(190,230,255,.13) 52%, rgba(150,205,255,.24) 80%, rgba(255,255,255,.5) 95%, rgba(170,215,255,.55) 100%);
+    box-shadow: inset 0 0 10px rgba(255,255,255,.32), inset -3px -5px 9px rgba(120,180,240,.25), 0 5px 10px rgba(30,90,150,.16);
+    animation:bubbleDrift 5s ease-in-out infinite alternate;
+  }
+  .deco.pop { animation:bubblePop .16s ease-in forwards; }
+  /* タイトルのカテゴリ泡（選べるのはカテゴリだけ・対象はランダム） */
+  .cat-bubble { flex-direction:column; gap:0; font-family:inherit; }
+  .cat-bubble-label {
+    font-size:calc(var(--bs, 205px) * .145); font-weight:900; color:#1663a6; letter-spacing:.04em;
+    pointer-events:none; line-height:1.1; margin-top:calc(var(--bs, 205px) * .02);
+    text-shadow:0 2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff, 0 -2px 0 #fff, 0 4px 8px rgba(255,255,255,.8);
+  }
+  .title-credit {
+    position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); left:0; right:0; z-index:2;
+    text-align:center; font-size:12px; color:#fff; font-weight:600;
+    text-shadow:0 1px 4px rgba(15,65,125,.95), 0 0 7px rgba(15,65,125,.5); letter-spacing:.06em;
+  }
+  .tw { animation:twinkle 2.8s ease-in-out infinite; }
+  @keyframes twinkle { 0%,100% { opacity:.2; } 50% { opacity:1; } }
+  @media (prefers-reduced-motion: reduce) {
+    #game-title span, #title-hint span, .bubble, .deco, .cloud, .tw { animation:none; }
+  }
+</style>
+</head>
+<body>
+<div id="title-screen" role="dialog" aria-label="タイトル">
+  <div class="cloud" style="top:6%;  width:110px; height:34px; animation-duration:65s; animation-delay:-12s;"></div>
+  <div class="cloud" style="top:14%; width:70px;  height:22px; animation-duration:48s; animation-delay:-30s; opacity:.85;"></div>
+  <div class="cloud" style="top:24%; width:150px; height:46px; animation-duration:85s; animation-delay:-55s;"></div>
+  <div class="cloud" style="top:38%; width:56px;  height:18px; animation-duration:40s; animation-delay:-6s;  opacity:.8;"></div>
+  <div class="cloud" style="top:52%; width:96px;  height:30px; animation-duration:58s; animation-delay:-38s; opacity:.9;"></div>
+  <div class="cloud" style="top:66%; width:64px;  height:20px; animation-duration:44s; animation-delay:-20s; opacity:.75;"></div>
+  <div class="cloud" style="top:78%; width:128px; height:40px; animation-duration:75s; animation-delay:-64s; opacity:.9;"></div>
+  <div class="title-inner">
+    <h1 id="game-title" aria-label="ピカピカおそうじ"><span data-ch="ピ" style="color:#ff5d5d; animation-delay:0s;">ピ</span><span data-ch="カ" style="color:#ff9f2e; animation-delay:.1s;">カ</span><span data-ch="ピ" style="color:#f5b800; animation-delay:.2s;">ピ</span><span data-ch="カ" style="color:#39c26d; animation-delay:.3s;">カ</span><span data-ch="お" style="color:#2ea6ff; animation-delay:.4s;">お</span><span data-ch="そ" style="color:#7a5cff; animation-delay:.5s;">そ</span><span data-ch="う" style="color:#ff6ec7; animation-delay:.6s;">う</span><span data-ch="じ" style="color:#ff5d5d; animation-delay:.7s;">じ</span></h1>
+    <div id="title-hint" aria-hidden="true"><span style="animation-delay:-0.00s;">タ</span><span style="animation-delay:-0.13s;">ッ</span><span style="animation-delay:-0.26s;">プ</span><span style="animation-delay:-0.39s;">で</span><span style="animation-delay:-0.52s;">え</span><span style="animation-delay:-0.65s;">ら</span><span style="animation-delay:-0.78s;">ん</span><span style="animation-delay:-0.91s;">で</span><span style="animation-delay:-1.04s;">ね</span></div>
+  </div>
+  <div id="deco-field" aria-hidden="true"></div>
+  <div id="bubble-field" role="group" aria-label="カテゴリをえらんでスタート">
+    <button class="bubble cat-bubble" id="catBubbleVehicle" type="button" aria-label="のりものでスタート" style="--bs:min(52vw, 205px); left:4%; top:1%; animation-delay:-1.2s;"><span class="bic">🚗</span><span class="cat-bubble-label">のりもの</span></button>
+    <button class="bubble cat-bubble" id="catBubbleAnimal" type="button" aria-label="どうぶつでスタート" style="--bs:min(52vw, 205px); right:4%; bottom:2%; animation-delay:-3.4s;"><span class="bic">🐾</span><span class="cat-bubble-label">どうぶつ</span></button>
+  </div>
+  <div class="title-credit">製作:Studio KSMRS</div>
+</div>
+
+<div id="app">
+  <header>
+    <button id="catVehicle" class="catBtn" type="button" aria-label="のりものを えらぶ"><span class="catEmoji">🚗</span><span class="catLabel">のりもの</span></button>
+    <button id="catAnimal" class="catBtn" type="button" aria-label="どうぶつを えらぶ"><span class="catEmoji">🐾</span><span class="catLabel">どうぶつ</span></button>
+    <div id="meterWrap"><span id="meterEmoji">🫧</span><div id="meter"><div id="meterFill"></div></div><span id="meterStar">⭐</span></div>
+    <div id="title"><span class="c1">ピ</span><span class="c2">カ</span><span class="c3">ピ</span><span class="c4">カ</span><br><span class="c5">お</span><span class="c6">そ</span><span class="c7">う</span><span class="c8">じ</span></div>
+    <button id="muteBtn" aria-label="おと">🔊</button>
+  </header>
+  <div id="msg">ホースをもって泡をかけてね</div>
+  <div id="stage">
+    <svg id="scene" viewBox="0 0 400 560" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4db2f0"/><stop offset=".55" stop-color="#8fd0fa"/><stop offset="1" stop-color="#dff4ff"/>
+        </linearGradient>
+        <radialGradient id="sunG" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#fff9c4"/><stop offset=".55" stop-color="#ffd54f"/><stop offset="1" stop-color="#ffd54f" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="glassNightG" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff8e1"/><stop offset=".55" stop-color="#ffca28"/><stop offset="1" stop-color="#ff8f00"/>
+        </linearGradient>
+        <radialGradient id="glowG" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#fff6b4" stop-opacity=".95"/><stop offset=".4" stop-color="#ffec96" stop-opacity=".5"/><stop offset="1" stop-color="#ffec96" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="eyeGlowG" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".35" stop-color="#fff4a0" stop-opacity=".7"/><stop offset="1" stop-color="#fff4a0" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="moonGlowG" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#fff9c4" stop-opacity=".5"/><stop offset="1" stop-color="#fff9c4" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="beamG" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#fff0aa" stop-opacity=".5"/><stop offset="1" stop-color="#fff0aa" stop-opacity="0"/>
+        </linearGradient>
+        <mask id="moonMask">
+          <rect x="0" y="0" width="400" height="200" fill="#ffffff"/>
+          <circle cx="59" cy="33" r="14" fill="#000000"/>
+        </mask>
+        <linearGradient id="grassG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#b9e6a2"/><stop offset="1" stop-color="#7cc47f"/>
+        </linearGradient>
+        <linearGradient id="carBody" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ff8a65"/><stop offset=".45" stop-color="#ef5350"/><stop offset="1" stop-color="#c62828"/>
+        </linearGradient>
+        <linearGradient id="carRoof" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffab91"/><stop offset="1" stop-color="#e53935"/>
+        </linearGradient>
+        <linearGradient id="glassG" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#e8f9ff"/><stop offset=".55" stop-color="#a5dffb"/><stop offset="1" stop-color="#6fc3ec"/>
+        </linearGradient>
+        <radialGradient id="tireG" cx=".42" cy=".4" r=".65">
+          <stop offset="0" stop-color="#607d8b"/><stop offset=".7" stop-color="#37474f"/><stop offset="1" stop-color="#1d262b"/>
+        </radialGradient>
+        <radialGradient id="hubG" cx=".42" cy=".38" r=".7">
+          <stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#cfd8dc"/><stop offset="1" stop-color="#90a4ae"/>
+        </radialGradient>
+        <radialGradient id="lightG" cx=".4" cy=".38" r=".7">
+          <stop offset="0" stop-color="#fffde7"/><stop offset=".6" stop-color="#fff59d"/><stop offset="1" stop-color="#fbc02d"/>
+        </radialGradient>
+        <linearGradient id="eleBody" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#c9def3"/><stop offset=".55" stop-color="#a9c6e2"/><stop offset="1" stop-color="#87aed6"/>
+        </linearGradient>
+        <linearGradient id="eleDark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#a9c6e2"/><stop offset="1" stop-color="#6f9cc4"/>
+        </linearGradient>
+        <radialGradient id="earG" cx=".45" cy=".4" r=".7">
+          <stop offset="0" stop-color="#fbdce9"/><stop offset="1" stop-color="#f48fb1"/>
+        </radialGradient>
+        <linearGradient id="gunBodyFoam" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#b3e5fc"/><stop offset="1" stop-color="#4fc3f7"/>
+        </linearGradient>
+        <linearGradient id="gunBodyWater" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#90caf9"/><stop offset=".55" stop-color="#42a5f5"/><stop offset="1" stop-color="#1565c0"/>
+        </linearGradient>
+        <linearGradient id="metalG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#eceff1"/><stop offset=".5" stop-color="#b0bec5"/><stop offset="1" stop-color="#78909c"/>
+        </linearGradient>
+        <linearGradient id="busG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffe082"/><stop offset="1" stop-color="#ffb300"/>
+        </linearGradient>
+        <linearGradient id="boxG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd8dc"/>
+        </linearGradient>
+        <linearGradient id="truckG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#81d4fa"/><stop offset="1" stop-color="#0288d1"/>
+        </linearGradient>
+        <linearGradient id="fireG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ff8a65"/><stop offset="1" stop-color="#d32f2f"/>
+        </linearGradient>
+        <linearGradient id="policeG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b0bec5"/>
+        </linearGradient>
+        <linearGradient id="ambG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7dde2"/>
+        </linearGradient>
+        <linearGradient id="shovelG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffd54f"/><stop offset="1" stop-color="#ff8f00"/>
+        </linearGradient>
+        <linearGradient id="trainG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#eceff1"/><stop offset="1" stop-color="#90a4ae"/>
+        </linearGradient>
+        <linearGradient id="planeG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#a5dffb"/>
+        </linearGradient>
+        <linearGradient id="hullG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ef5350"/><stop offset="1" stop-color="#b71c1c"/>
+        </linearGradient>
+        <linearGradient id="dogG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#eec088"/><stop offset="1" stop-color="#b07a45"/>
+        </linearGradient>
+        <linearGradient id="catG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffcc80"/><stop offset="1" stop-color="#fb8c00"/>
+        </linearGradient>
+        <linearGradient id="rabbitG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f3d9e4"/>
+        </linearGradient>
+        <linearGradient id="pandaG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe5e8"/>
+        </linearGradient>
+        <linearGradient id="lionG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffcc80"/><stop offset="1" stop-color="#f57c00"/>
+        </linearGradient>
+        <radialGradient id="maneG" cx=".45" cy=".42" r=".65">
+          <stop offset="0" stop-color="#fb8c00"/><stop offset="1" stop-color="#bf360c"/>
+        </radialGradient>
+        <linearGradient id="hippoG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#c9b8dd"/><stop offset="1" stop-color="#8e7cc3"/>
+        </linearGradient>
+        <linearGradient id="penguinG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#455a64"/><stop offset="1" stop-color="#16232b"/>
+        </linearGradient>
+        <linearGradient id="dinoG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#a5d6a7"/><stop offset="1" stop-color="#43a047"/>
+        </linearGradient>
+        <linearGradient id="taxiG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff176"/><stop offset="1" stop-color="#f9a825"/>
+        </linearGradient>
+        <linearGradient id="garbageG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#a5d6a7"/><stop offset="1" stop-color="#388e3c"/>
+        </linearGradient>
+        <linearGradient id="postalG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ff9e8a"/><stop offset="1" stop-color="#c62828"/>
+        </linearGradient>
+        <linearGradient id="mixerG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffcc80"/><stop offset="1" stop-color="#ef6c00"/>
+        </linearGradient>
+        <linearGradient id="craneG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffd54f"/><stop offset="1" stop-color="#ff8f00"/>
+        </linearGradient>
+        <linearGradient id="bullG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#90caf9"/><stop offset="1" stop-color="#1565c0"/>
+        </linearGradient>
+        <linearGradient id="forkG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffab91"/><stop offset="1" stop-color="#e64a19"/>
+        </linearGradient>
+        <linearGradient id="locoG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4db6ac"/><stop offset="1" stop-color="#00695c"/>
+        </linearGradient>
+        <linearGradient id="heliG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#b3e5fc"/><stop offset="1" stop-color="#039be5"/>
+        </linearGradient>
+        <linearGradient id="rocketG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b0bec5"/>
+        </linearGradient>
+        <linearGradient id="horseG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#d7a06a"/><stop offset="1" stop-color="#8d5a2b"/>
+        </linearGradient>
+        <linearGradient id="cowG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe3e6"/>
+        </linearGradient>
+        <linearGradient id="pigG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f8bbd0"/><stop offset="1" stop-color="#f06292"/>
+        </linearGradient>
+        <linearGradient id="sheepG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d8cfc9"/>
+        </linearGradient>
+        <linearGradient id="monkeyG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#bcaaa4"/><stop offset="1" stop-color="#795548"/>
+        </linearGradient>
+        <linearGradient id="koalaG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#b0bec5"/><stop offset="1" stop-color="#78909c"/>
+        </linearGradient>
+        <linearGradient id="kangarooG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e0aa6e"/><stop offset="1" stop-color="#a1662f"/>
+        </linearGradient>
+        <linearGradient id="zebraG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe5e8"/>
+        </linearGradient>
+        <linearGradient id="crocG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#66bb6a"/><stop offset="1" stop-color="#1b5e20"/>
+        </linearGradient>
+        <linearGradient id="turtleG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#9ccc65"/><stop offset="1" stop-color="#558b2f"/>
+        </linearGradient>
+      </defs>
+      <rect id="skyRect" x="0" y="0" width="400" height="560" fill="url(#skyG)"/>
+      <circle id="sunHalo" cx="46" cy="42" r="34" fill="url(#sunG)"/>
+      <circle id="sunCore" cx="46" cy="42" r="17" fill="#ffd54f"/>
+      <g id="starsG" style="display:none"></g>
+      <g id="moonG" style="display:none">
+        <circle cx="46" cy="42" r="31" fill="url(#moonGlowG)"/>
+        <circle cx="46" cy="42" r="17" fill="#fff9c4" mask="url(#moonMask)"/>
+      </g>
+      <g id="cloudsG" fill="#ffffff" opacity=".94">
+        <ellipse cx="318" cy="40" rx="36" ry="13"/><ellipse cx="344" cy="32" rx="23" ry="11"/><ellipse cx="296" cy="33" rx="18" ry="9"/>
+        <ellipse cx="120" cy="70" rx="25" ry="9" opacity=".85"/><ellipse cx="136" cy="64" rx="16" ry="8" opacity=".85"/>
+      </g>
+      <g id="groundG">
+        <rect x="0" y="246" width="400" height="204" fill="url(#grassG)"/>
+        <ellipse cx="200" cy="262" rx="178" ry="17" fill="#ffffff" opacity=".20"/>
+        <g stroke="#5da75f" stroke-width="3" stroke-linecap="round">
+          <path d="M26 268 v-9 M34 268 v-6 M368 272 v-9 M376 272 v-6 M176 282 v-7 M184 282 v-5 M52 288 v-7 M332 292 v-7 M96 330 v-8 M104 330 v-5 M286 344 v-8 M294 344 v-5 M150 372 v-7 M226 388 v-8 M318 402 v-7 M64 420 v-7"/>
+        </g>
+      </g>
+      <g id="targetAll"><g id="targetScale"><g id="bodyG"></g></g></g>
+    </svg>
+    <canvas id="cv"></canvas>
+    <svg id="sceneTop" viewBox="0 0 400 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="metalGT" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#eceff1"/><stop offset=".5" stop-color="#b0bec5"/><stop offset="1" stop-color="#78909c"/>
+        </linearGradient>
+        <linearGradient id="gunBodyFoamT" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#b3e5fc"/><stop offset="1" stop-color="#4fc3f7"/>
+        </linearGradient>
+        <linearGradient id="gunBodyWaterT" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#90caf9"/><stop offset=".55" stop-color="#42a5f5"/><stop offset="1" stop-color="#1565c0"/>
+        </linearGradient>
+      </defs>
+      <path id="hoseMain" fill="none" stroke="#1565c0" stroke-width="10" stroke-linecap="round"/>
+      <path id="hoseHi" fill="none" stroke="rgba(255,255,255,.38)" stroke-width="3.4" stroke-linecap="round"/>
+      <g id="faucetG" transform="translate(0 240)">
+        <rect x="0" y="282" width="30" height="17" rx="4" fill="url(#metalGT)"/>
+        <rect x="24" y="288" width="13" height="10" rx="3" fill="#90a4ae"/>
+        <circle cx="18" cy="276" r="8" fill="none" stroke="#78909c" stroke-width="4"/>
+        <path d="M18 268 v16 M10 276 h16" stroke="#78909c" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <g id="gunG">
+        <ellipse id="gunShadow" cx="0" cy="118" rx="46" ry="8" fill="#000000" opacity="0.10"/>
+        <rect x="-8" y="-64" width="36" height="9" rx="4" fill="url(#metalGT)"/>
+        <rect x="-4" y="-56" width="28" height="34" rx="9" fill="rgba(255,255,255,.45)" stroke="rgba(255,255,255,.9)" stroke-width="2"/>
+        <rect id="tankLiquid" x="0" y="-38" width="20" height="14" rx="6" fill="#ffffff"/>
+        <g id="tankBubbles" fill="#ffffff">
+          <circle cx="5" cy="-33" r="2.8"/><circle cx="13" cy="-35" r="2.1"/><circle cx="9" cy="-30" r="1.8"/>
+        </g>
+        <rect x="4" y="-23" width="12" height="7" fill="url(#metalGT)"/>
+        <rect id="gunBody" x="0" y="-24" width="54" height="32" rx="9" fill="url(#gunBodyFoamT)" stroke="rgba(21,101,192,.30)" stroke-width="2"/>
+        <rect x="0" y="-6" width="54" height="6" fill="#ffffff" opacity=".35"/>
+        <g id="iconFoam" fill="#ffffff">
+          <circle cx="20" cy="-11" r="5"/><circle cx="29" cy="-14" r="6.5"/><circle cx="34" cy="-7" r="4.2"/><circle cx="24" cy="-5" r="3.4"/>
+        </g>
+        <g id="iconWater" style="display:none">
+          <path d="M27 -21 C 20 -11, 19 -5, 27 -2 C 35 -5, 34 -11, 27 -21 Z" fill="#ffffff"/>
+          <ellipse cx="25" cy="-9" rx="1.8" ry="3" fill="#90caf9"/>
+        </g>
+        <rect x="52" y="-19" width="9" height="22" rx="3.5" fill="url(#metalGT)"/>
+        <polygon points="15.1,2.8 -30.4,47.4 -37.6,40.6 4.9,-6.8" fill="url(#metalGT)" stroke="rgba(84,110,122,.45)" stroke-width="1"/>
+        <polygon points="12.5,0.5 -29,44.5 -33.5,41.5 8,-3.5" fill="#ffffff" opacity=".28"/>
+        <polygon points="-30.4,47.4 -38.0,52.6 -42.4,48.4 -37.6,40.6" fill="#546e7a"/>
+        <circle cx="-40.2" cy="50.5" r="2.7" fill="#263238"/>
+        <path d="M8 8 q1 13 11 15" fill="none" stroke="#546e7a" stroke-width="3" stroke-linecap="round"/>
+        <path d="M16 7 l-3 10" stroke="#37474f" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+        <polygon id="gunGrip" points="34,6 50,4 57,38 43,43" fill="url(#gunBodyFoamT)" stroke="rgba(21,101,192,.30)" stroke-width="2"/>
+        <path d="M40 16 l13 -1 M43 26 l12 -1" stroke="rgba(84,110,122,.45)" stroke-width="2.4" stroke-linecap="round"/>
+        <rect x="43" y="41" width="13" height="9" rx="3" fill="url(#metalGT)"/>
+      </g>
+    </svg>
+    <div id="fxLayer"></div>
+    <div id="phaseBig"></div>
+    <div id="clearName" aria-live="polite"></div>
+  </div>
+  <button id="nextBtn" class="hidden">つぎへ ▶</button>
+  <button id="chooseBtn" class="hidden">🫧 えらぶ</button>
+  <div id="hint">せんじょうガンを タップして もってね</div>
+</div>
+<script>
+"use strict";
+const SVGNS = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+const scene = $("scene"), sceneTop = $("sceneTop"), bodyG = $("bodyG"),
+      targetAll = $("targetAll"), gunG = $("gunG");
+const cv = $("cv"), cvCtx = cv.getContext("2d");
+
+/* ---------- 乱数（決定的） ---------- */
+function rng(seed){ return function(){ seed|=0; seed = seed+0x6D2B79F5|0;
+  let t = Math.imul(seed^seed>>>15, 1|seed); t = t + Math.imul(t^t>>>7, 61|t) ^ t;
+  return ((t^t>>>14)>>>0)/4294967296; }; }
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp = (a,b,k)=>a+(b-a)*k;
+
+/* ---------- 音（WebAudio合成のみ） ---------- */
+const Snd = {
+  ctx:null, noiseBuf:null, muted:false, spray:null, shower:null,
+  init(){ if(this.ctx){ if(this.ctx.state==="suspended") this.ctx.resume(); return; }
+    try{
+      const C = new (window.AudioContext||window.webkitAudioContext)();
+      this.ctx = C;
+      const len = C.sampleRate, buf = C.createBuffer(1,len,C.sampleRate), d = buf.getChannelData(0);
+      for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
+      this.noiseBuf = buf;
+    }catch(e){ this.ctx = null; }
+  },
+  pop(vol, freq){ if(!this.ctx || this.muted) return;
+    const C=this.ctx, t=C.currentTime, o=C.createOscillator(), g=C.createGain();
+    const f = freq || (460+Math.random()*340);
+    o.type="sine"; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(Math.max(60,f*0.35), t+0.09);
+    g.gain.setValueAtTime(vol||0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t+0.1);
+    o.connect(g); g.connect(C.destination); o.start(t); o.stop(t+0.11);
+  },
+  startNoise(kind){ if(!this.ctx || this.muted) return;
+    if(kind==="spray" && this.spray) return; if(kind==="shower" && this.shower) return;
+    const C=this.ctx, src=C.createBufferSource(); src.buffer=this.noiseBuf; src.loop=true;
+    const f=C.createBiquadFilter(), g=C.createGain(), t=C.currentTime;
+    if(kind==="spray"){ f.type="bandpass"; f.frequency.value=5600; f.Q.value=0.6; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.115,t+0.08); }
+    else { f.type="lowpass"; f.frequency.value=1050; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.17,t+0.08); }
+    src.connect(f); f.connect(g); g.connect(C.destination); src.start();
+    this[kind] = {src, g};
+  },
+  stopNoise(kind){ const n = this[kind]; if(!n) return; this[kind]=null;
+    try{ const t=this.ctx.currentTime; n.g.gain.cancelScheduledValues(t);
+      n.g.gain.setValueAtTime(n.g.gain.value,t); n.g.gain.linearRampToValueAtTime(0,t+0.12);
+      n.src.stop(t+0.16); }catch(e){}
+  },
+  whoosh(up){ if(!this.ctx || this.muted) return;
+    const C=this.ctx, t=C.currentTime, src=C.createBufferSource(); src.buffer=this.noiseBuf; src.loop=true;
+    const f=C.createBiquadFilter(); f.type="bandpass"; f.Q.value=1.1;
+    f.frequency.setValueAtTime(up?420:2300, t);
+    f.frequency.exponentialRampToValueAtTime(up?2300:420, t+0.45);
+    const g=C.createGain();
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.11,t+0.1);
+    g.gain.linearRampToValueAtTime(0,t+0.5);
+    src.connect(f); f.connect(g); g.connect(C.destination); src.start(t); src.stop(t+0.55);
+  },
+  note(freq, delay, dur, type, vol){ if(!this.ctx || this.muted) return;
+    const C=this.ctx, t=C.currentTime+(delay||0), o=C.createOscillator(), g=C.createGain();
+    o.type=type||"triangle"; o.frequency.value=freq;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol||0.11,t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+(dur||0.32));
+    o.connect(g); g.connect(C.destination); o.start(t); o.stop(t+(dur||0.32)+0.05);
+  },
+  chime(){ /* バッチリ！のキラキラチャイム */
+    [783.99, 987.77, 1174.66, 1567.98].forEach((f,i)=>this.note(f, i*0.07, 0.34, "sine", 0.11));
+    this.note(2093, 0.3, 0.42, "sine", 0.05);
+  },
+  success(){ [523.25,659.25,783.99,1046.5].forEach((f,i)=>this.note(f,i*0.09,0.4,"triangle",0.12));
+    this.note(1318.5,0.38,0.34,"triangle",0.1);
+    this.note(1567.98,0.46,0.3,"sine",0.06); this.note(2093,0.56,0.42,"sine",0.05); }
+};
+$("muteBtn").addEventListener("click", ()=>{
+  Snd.init();
+  Snd.muted = !Snd.muted;
+  $("muteBtn").textContent = Snd.muted ? "🔇" : "🔊";
+  if(Snd.muted){ Snd.stopNoise("spray"); Snd.stopNoise("shower"); }
+});
+
+/* ---------- 洗う相手の定義（draw = 描画, solid = 泥/泡が乗る形） ---------- */
+const TARGETS = [
+{ id:"car", name:"くるま", emoji:"🚗", size:0.92, draw:[
+  {k:"ellipse", cx:200, cy:248, rx:158, ry:9, fill:"#000000", opacity:0.10},
+  {k:"polygon", pts:[[112,148],[128,96],[138,86],[240,86],[254,96],[276,148]], fill:"url(#carRoof)", solid:true},
+  {k:"polygon", pts:[[126,140],[136,98],[143,94],[188,94],[188,140]], fill:"url(#glassG)"},
+  {k:"polygon", pts:[[198,94],[231,94],[243,98],[259,140],[198,140]], fill:"url(#glassG)"},
+  {k:"polygon", pts:[[140,100],[168,100],[152,136],[138,136]], fill:"#ffffff", opacity:0.38},
+  {k:"polygon", pts:[[206,100],[222,100],[240,136],[224,136]], fill:"#ffffff", opacity:0.30},
+  {k:"circle", cx:165, cy:114, r:6, fill:"#263238"},
+  {k:"circle", cx:167, cy:112, r:2, fill:"#ffffff"},
+  {k:"circle", cx:222, cy:114, r:6, fill:"#263238"},
+  {k:"circle", cx:224, cy:112, r:2, fill:"#ffffff"},
+  {k:"path", d:"M180 126 q14 10 28 0", stroke:"#263238", sw:3},
+  {k:"rect", x:58, y:142, w:284, h:64, rx:24, fill:"url(#carBody)", solid:true},
+  {k:"rect", x:58, y:150, w:284, h:7, fill:"#ffffff", opacity:0.28},
+  {k:"rect", x:58, y:186, w:284, h:20, rx:10, fill:"#7f1010", opacity:0.30},
+  {k:"path", d:"M150 154 h82 v44 h-82 z", stroke:"#a01b1b", sw:3},
+  {k:"rect", x:202, y:164, w:20, h:7, rx:3.5, fill:"#a01b1b"},
+  {k:"circle", cx:330, cy:164, r:10, fill:"url(#lightG)", stroke:"#f9a825", sw:3},
+  {k:"rect", x:60, y:159, w:9, h:16, rx:4, fill:"#ff8a80"},
+  {k:"rect", x:50, y:198, w:300, h:11, rx:5.5, fill:"url(#metalG)", opacity:0.9},
+  {k:"circle", cx:118, cy:208, r:28, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:118, cy:208, r:13, fill:"url(#hubG)"},
+  {k:"circle", cx:118, cy:208, r:5, fill:"#78909c"},
+  {k:"circle", cx:282, cy:208, r:28, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:282, cy:208, r:13, fill:"url(#hubG)"},
+  {k:"circle", cx:282, cy:208, r:5, fill:"#78909c"}
+]},
+{ id:"bus", name:"バス", emoji:"🚌", size:1.12, draw:[
+  {k:"ellipse", cx:200, cy:246, rx:155, ry:9, fill:"#000000", opacity:0.10},
+  {k:"rect", x:170, y:90, w:60, h:17, rx:6, fill:"#ffffff", stroke:"#f9a825", sw:3},
+  {k:"rect", x:58, y:108, w:284, h:106, rx:20, fill:"url(#busG)", solid:true},
+  {k:"rect", x:72, y:114, w:256, h:9, rx:4.5, fill:"#ffffff", opacity:0.35},
+  {k:"rect", x:74, y:126, w:48, h:38, rx:8, fill:"url(#glassG)"},
+  {k:"rect", x:132, y:126, w:48, h:38, rx:8, fill:"url(#glassG)"},
+  {k:"rect", x:190, y:126, w:48, h:38, rx:8, fill:"url(#glassG)"},
+  {k:"rect", x:248, y:126, w:48, h:38, rx:8, fill:"url(#glassG)"},
+  {k:"rect", x:306, y:126, w:30, h:82, rx:6, fill:"url(#glassG)", stroke:"#e65100", sw:2.5},
+  {k:"rect", x:58, y:172, w:284, h:12, fill:"#f57f17", opacity:0.55},
+  {k:"circle", cx:182, cy:196, r:6, fill:"#263238"},
+  {k:"circle", cx:184, cy:194, r:2, fill:"#ffffff"},
+  {k:"circle", cx:218, cy:196, r:6, fill:"#263238"},
+  {k:"circle", cx:220, cy:194, r:2, fill:"#ffffff"},
+  {k:"path", d:"M190 207 q10 8 20 0", stroke:"#263238", sw:3},
+  {k:"circle", cx:336, cy:196, r:8, fill:"url(#lightG)", stroke:"#f9a825", sw:2.5},
+  {k:"circle", cx:118, cy:214, r:26, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:118, cy:214, r:12, fill:"url(#hubG)"},
+  {k:"circle", cx:118, cy:214, r:5, fill:"#78909c"},
+  {k:"circle", cx:282, cy:214, r:26, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:282, cy:214, r:12, fill:"url(#hubG)"},
+  {k:"circle", cx:282, cy:214, r:5, fill:"#78909c"}
+]},
+{ id:"truck", name:"トラック", emoji:"🚚", size:1.1, draw:[
+  {k:"ellipse", cx:195, cy:240, rx:150, ry:9, fill:"#000000", opacity:0.10},
+  {k:"rect", x:52, y:92, w:176, h:112, rx:8, fill:"url(#boxG)", solid:true},
+  {k:"path", d:"M96 96 v104 M140 96 v104 M184 96 v104", stroke:"#b0bec5", sw:3},
+  {k:"path", d:"M52 92 h176 v112 h-176 z", stroke:"#90a4ae", sw:3},
+  {k:"rect", x:52, y:196, w:274, h:10, fill:"#37474f", opacity:0.8},
+  {k:"rect", x:226, y:128, w:100, h:78, rx:12, fill:"url(#truckG)", solid:true},
+  {k:"rect", x:238, y:138, w:38, h:24, rx:5, fill:"url(#glassG)"},
+  {k:"polygon", pts:[[286,138],[304,138],[320,160],[286,160]], fill:"url(#glassG)"},
+  {k:"circle", cx:252, cy:180, r:5.5, fill:"#263238"},
+  {k:"circle", cx:254, cy:178, r:1.8, fill:"#ffffff"},
+  {k:"circle", cx:278, cy:180, r:5.5, fill:"#263238"},
+  {k:"circle", cx:280, cy:178, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M258 190 q7 6 14 0", stroke:"#263238", sw:3},
+  {k:"circle", cx:322, cy:184, r:7, fill:"url(#lightG)", stroke:"#f9a825", sw:2.5},
+  {k:"circle", cx:105, cy:208, r:25, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:105, cy:208, r:11, fill:"url(#hubG)"},
+  {k:"circle", cx:105, cy:208, r:4.5, fill:"#78909c"},
+  {k:"circle", cx:272, cy:208, r:25, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:272, cy:208, r:11, fill:"url(#hubG)"},
+  {k:"circle", cx:272, cy:208, r:4.5, fill:"#78909c"}
+]},
+{ id:"fire", name:"しょうぼうしゃ", emoji:"🚒", size:1.12, draw:[
+  {k:"ellipse", cx:200, cy:242, rx:152, ry:9, fill:"#000000", opacity:0.10},
+  {k:"rect", x:84, y:94, w:220, h:6, rx:3, fill:"url(#metalG)"},
+  {k:"rect", x:84, y:108, w:220, h:6, rx:3, fill:"url(#metalG)"},
+  {k:"rect", x:102, y:94, w:5, h:20, fill:"#90a4ae"},
+  {k:"rect", x:140, y:94, w:5, h:20, fill:"#90a4ae"},
+  {k:"rect", x:178, y:94, w:5, h:20, fill:"#90a4ae"},
+  {k:"rect", x:216, y:94, w:5, h:20, fill:"#90a4ae"},
+  {k:"rect", x:254, y:94, w:5, h:20, fill:"#90a4ae"},
+  {k:"rect", x:304, y:108, w:24, h:11, rx:5, fill:"#ef5350", stroke:"#ffffff", sw:2},
+  {k:"rect", x:56, y:120, w:288, h:90, rx:14, fill:"url(#fireG)", solid:true},
+  {k:"rect", x:238, y:130, w:42, h:26, rx:5, fill:"url(#glassG)"},
+  {k:"polygon", pts:[[292,130],[316,130],[332,154],[292,154]], fill:"url(#glassG)"},
+  {k:"rect", x:56, y:166, w:288, h:14, fill:"#ffffff", opacity:0.85},
+  {k:"circle", cx:128, cy:146, r:16, fill:"#37474f"},
+  {k:"circle", cx:128, cy:146, r:8.5, fill:"#78909c"},
+  {k:"circle", cx:128, cy:146, r:3, fill:"#37474f"},
+  {k:"circle", cx:186, cy:192, r:6, fill:"#263238"},
+  {k:"circle", cx:188, cy:190, r:2, fill:"#ffffff"},
+  {k:"circle", cx:220, cy:192, r:6, fill:"#263238"},
+  {k:"circle", cx:222, cy:190, r:2, fill:"#ffffff"},
+  {k:"path", d:"M194 203 q9 7 18 0", stroke:"#263238", sw:3},
+  {k:"circle", cx:118, cy:212, r:26, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:118, cy:212, r:12, fill:"url(#hubG)"},
+  {k:"circle", cx:118, cy:212, r:5, fill:"#78909c"},
+  {k:"circle", cx:284, cy:212, r:26, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:284, cy:212, r:12, fill:"url(#hubG)"},
+  {k:"circle", cx:284, cy:212, r:5, fill:"#78909c"}
+]},
+{ id:"police", name:"パトカー", emoji:"🚓", size:0.92, draw:[
+  {k:"ellipse", cx:200, cy:248, rx:158, ry:9, fill:"#000000", opacity:0.10},
+  {k:"polygon", pts:[[112,148],[128,96],[138,86],[240,86],[254,96],[276,148]], fill:"url(#policeG)", solid:true},
+  {k:"rect", x:166, y:74, w:58, h:13, rx:6, fill:"#263238"},
+  {k:"rect", x:170, y:77, w:24, h:7, rx:3.5, fill:"#ef5350"},
+  {k:"rect", x:198, y:77, w:24, h:7, rx:3.5, fill:"#42a5f5"},
+  {k:"polygon", pts:[[126,140],[136,98],[143,94],[188,94],[188,140]], fill:"url(#glassG)"},
+  {k:"polygon", pts:[[198,94],[231,94],[243,98],[259,140],[198,140]], fill:"url(#glassG)"},
+  {k:"circle", cx:165, cy:114, r:6, fill:"#263238"},
+  {k:"circle", cx:167, cy:112, r:2, fill:"#ffffff"},
+  {k:"circle", cx:222, cy:114, r:6, fill:"#263238"},
+  {k:"circle", cx:224, cy:112, r:2, fill:"#ffffff"},
+  {k:"path", d:"M180 126 q14 10 28 0", stroke:"#263238", sw:3},
+  {k:"rect", x:58, y:142, w:284, h:64, rx:24, fill:"url(#policeG)", solid:true},
+  {k:"rect", x:58, y:150, w:284, h:6, fill:"#ffffff", opacity:0.5},
+  {k:"rect", x:58, y:168, w:284, h:17, fill:"#263238"},
+  {k:"rect", x:58, y:165, w:284, h:3, fill:"#ffd54f"},
+  {k:"circle", cx:196, cy:156, r:10, fill:"#ffd54f", stroke:"#f9a825", sw:2.5},
+  {k:"circle", cx:196, cy:156, r:4, fill:"#fff8e1"},
+  {k:"circle", cx:330, cy:158, r:10, fill:"url(#lightG)", stroke:"#f9a825", sw:3},
+  {k:"rect", x:60, y:154, w:9, h:14, rx:4, fill:"#ef5350"},
+  {k:"rect", x:50, y:198, w:300, h:11, rx:5.5, fill:"url(#metalG)", opacity:0.9},
+  {k:"circle", cx:118, cy:208, r:28, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:118, cy:208, r:13, fill:"url(#hubG)"},
+  {k:"circle", cx:118, cy:208, r:5, fill:"#78909c"},
+  {k:"circle", cx:282, cy:208, r:28, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:282, cy:208, r:13, fill:"url(#hubG)"},
+  {k:"circle", cx:282, cy:208, r:5, fill:"#78909c"}
+]},
+{ id:"ambulance", name:"きゅうきゅうしゃ", emoji:"🚑", size:0.92, draw:[
+  {k:"ellipse", cx:196, cy:240, rx:152, ry:9, fill:"#000000", opacity:0.10},
+  {k:"rect", x:178, y:86, w:32, h:13, rx:6, fill:"#ef5350", stroke:"#ffffff", sw:2},
+  {k:"rect", x:56, y:100, w:280, h:108, rx:16, fill:"url(#ambG)", solid:true},
+  {k:"path", d:"M102 106 v96", stroke:"#b0bec5", sw:3},
+  {k:"rect", x:138, y:120, w:15, h:42, fill:"#e53935"},
+  {k:"rect", x:124, y:133, w:43, h:15, fill:"#e53935"},
+  {k:"rect", x:252, y:114, w:34, h:30, rx:6, fill:"url(#glassG)"},
+  {k:"polygon", pts:[[298,114],[322,114],[334,140],[298,140]], fill:"url(#glassG)"},
+  {k:"rect", x:56, y:166, w:280, h:12, fill:"#e53935", opacity:0.9},
+  {k:"circle", cx:238, cy:192, r:5.5, fill:"#263238"},
+  {k:"circle", cx:240, cy:190, r:1.8, fill:"#ffffff"},
+  {k:"circle", cx:266, cy:192, r:5.5, fill:"#263238"},
+  {k:"circle", cx:268, cy:190, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M245 202 q7 6 14 0", stroke:"#263238", sw:3},
+  {k:"circle", cx:330, cy:188, r:7, fill:"url(#lightG)", stroke:"#f9a825", sw:2.5},
+  {k:"circle", cx:116, cy:210, r:25, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:116, cy:210, r:11, fill:"url(#hubG)"},
+  {k:"circle", cx:116, cy:210, r:4.5, fill:"#78909c"},
+  {k:"circle", cx:280, cy:210, r:25, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:280, cy:210, r:11, fill:"url(#hubG)"},
+  {k:"circle", cx:280, cy:210, r:4.5, fill:"#78909c"}
+]},
+{ id:"shovel", name:"ショベルカー", emoji:"🚜", size:1.1, draw:[
+  {k:"ellipse", cx:200, cy:268, rx:145, ry:9, fill:"#000000", opacity:0.10},
+  {k:"polygon", pts:[[248,150],[318,94],[333,107],[263,169]], fill:"url(#shovelG)", solid:true},
+  {k:"polygon", pts:[[318,94],[346,158],[331,165],[305,108]], fill:"#ffb300", solid:true},
+  {k:"polygon", pts:[[331,165],[364,158],[357,196],[322,191]], fill:"#37474f", solid:true},
+  {k:"path", d:"M258 152 L322 104", stroke:"#37474f", sw:3},
+  {k:"rect", x:96, y:164, w:17, h:52, rx:7, fill:"#ef6c00", solid:true},
+  {k:"rect", x:104, y:154, w:150, h:74, rx:12, fill:"url(#shovelG)", solid:true},
+  {k:"rect", x:188, y:102, w:62, h:60, rx:9, fill:"url(#shovelG)", solid:true},
+  {k:"rect", x:196, y:110, w:46, h:34, rx:6, fill:"url(#glassG)"},
+  {k:"circle", cx:219, cy:96, r:6, fill:"#ff5252", stroke:"#ffffff", sw:2},
+  {k:"circle", cx:140, cy:188, r:5.5, fill:"#263238"},
+  {k:"circle", cx:142, cy:186, r:1.8, fill:"#ffffff"},
+  {k:"circle", cx:168, cy:188, r:5.5, fill:"#263238"},
+  {k:"circle", cx:170, cy:186, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M147 198 q7 6 14 0", stroke:"#263238", sw:3},
+  {k:"rect", x:78, y:226, w:180, h:35, rx:17, fill:"#37474f", solid:true},
+  {k:"rect", x:93, y:237, w:150, h:13, rx:6.5, fill:"#546e7a"},
+  {k:"circle", cx:112, cy:243, r:7.5, fill:"#263238"},
+  {k:"circle", cx:152, cy:243, r:7.5, fill:"#263238"},
+  {k:"circle", cx:192, cy:243, r:7.5, fill:"#263238"},
+  {k:"circle", cx:228, cy:243, r:7.5, fill:"#263238"}
+]},
+{ id:"train", name:"でんしゃ", emoji:"🚃", size:1.06, draw:[
+  {k:"ellipse", cx:200, cy:240, rx:162, ry:9, fill:"#000000", opacity:0.10},
+  {k:"path", d:"M168 106 l15 -19 l15 19 M183 87 v-7", stroke:"#37474f", sw:3.5},
+  {k:"rect", x:170, y:76, w:26, h:5, rx:2.5, fill:"url(#metalG)"},
+  {k:"rect", x:44, y:104, w:312, h:106, rx:24, fill:"url(#trainG)", solid:true},
+  {k:"rect", x:62, y:118, w:44, h:32, rx:7, fill:"url(#glassG)"},
+  {k:"rect", x:118, y:118, w:44, h:32, rx:7, fill:"url(#glassG)"},
+  {k:"rect", x:174, y:118, w:44, h:32, rx:7, fill:"url(#glassG)"},
+  {k:"rect", x:230, y:118, w:44, h:32, rx:7, fill:"url(#glassG)"},
+  {k:"rect", x:298, y:116, w:44, h:46, rx:10, fill:"url(#glassG)"},
+  {k:"circle", cx:312, cy:136, r:4.5, fill:"#263238"},
+  {k:"circle", cx:328, cy:136, r:4.5, fill:"#263238"},
+  {k:"path", d:"M314 147 q6 5 12 0", stroke:"#263238", sw:2.5},
+  {k:"path", d:"M110 112 v92 M222 112 v92 M288 112 v92", stroke:"#78909c", sw:3},
+  {k:"rect", x:44, y:160, w:312, h:17, fill:"#43a047"},
+  {k:"rect", x:52, y:196, w:296, h:14, rx:6, fill:"#37474f", opacity:0.85},
+  {k:"circle", cx:346, cy:186, r:6, fill:"url(#lightG)", stroke:"#f9a825", sw:2},
+  {k:"circle", cx:92, cy:217, r:13, fill:"#263238"},
+  {k:"circle", cx:150, cy:217, r:13, fill:"#263238"},
+  {k:"circle", cx:252, cy:217, r:13, fill:"#263238"},
+  {k:"circle", cx:308, cy:217, r:13, fill:"#263238"}
+]},
+{ id:"plane", name:"ひこうき", emoji:"✈️", size:1.12, draw:[
+  {k:"ellipse", cx:205, cy:234, rx:150, ry:8, fill:"#000000", opacity:0.08},
+  {k:"polygon", pts:[[150,142],[214,142],[198,118],[146,124]], fill:"#90caf9", opacity:0.85, solid:true},
+  {k:"polygon", pts:[[64,130],[96,72],[124,72],[130,134]], fill:"#42a5f5", solid:true},
+  {k:"polygon", pts:[[70,176],[120,176],[110,198],[64,192]], fill:"#90caf9", solid:true},
+  {k:"ellipse", cx:205, cy:150, rx:148, ry:46, fill:"url(#planeG)", solid:true},
+  {k:"ellipse", cx:298, cy:136, rx:58, ry:19, fill:"#ffffff", opacity:0.35},
+  {k:"polygon", pts:[[168,178],[240,178],[284,226],[206,226]], fill:"#64b5f6", solid:true},
+  {k:"polygon", pts:[[316,126],[342,138],[316,148]], fill:"url(#glassG)"},
+  {k:"circle", cx:148, cy:136, r:6.5, fill:"url(#glassG)", stroke:"#ffffff", sw:1.5},
+  {k:"circle", cx:176, cy:136, r:6.5, fill:"url(#glassG)", stroke:"#ffffff", sw:1.5},
+  {k:"circle", cx:204, cy:136, r:6.5, fill:"url(#glassG)", stroke:"#ffffff", sw:1.5},
+  {k:"circle", cx:232, cy:136, r:6.5, fill:"url(#glassG)", stroke:"#ffffff", sw:1.5},
+  {k:"circle", cx:260, cy:136, r:6.5, fill:"url(#glassG)", stroke:"#ffffff", sw:1.5},
+  {k:"circle", cx:272, cy:160, r:5, fill:"#263238"},
+  {k:"circle", cx:274, cy:158, r:1.7, fill:"#ffffff"},
+  {k:"circle", cx:295, cy:160, r:5, fill:"#263238"},
+  {k:"circle", cx:297, cy:158, r:1.7, fill:"#ffffff"},
+  {k:"path", d:"M277 170 q6.5 6 13 0", stroke:"#263238", sw:2.5},
+  {k:"rect", x:196, y:198, w:46, h:20, rx:10, fill:"url(#metalG)"},
+  {k:"circle", cx:197, cy:208, r:10, fill:"#37474f"},
+  {k:"path", d:"M160 192 v22 M252 196 v20", stroke:"#78909c", sw:4},
+  {k:"circle", cx:160, cy:222, r:10, fill:"#263238"},
+  {k:"circle", cx:252, cy:224, r:10, fill:"#263238"}
+]},
+{ id:"boat", name:"ふね", emoji:"🚢", size:1.02, draw:[
+  {k:"path", d:"M14 254 q16 -13 32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0", stroke:"#29b6f6", sw:5},
+  {k:"rect", x:222, y:80, w:30, h:48, fill:"#37474f", solid:true},
+  {k:"rect", x:222, y:80, w:30, h:11, fill:"#e53935"},
+  {k:"path", d:"M96 190 V94", stroke:"#795548", sw:5},
+  {k:"polygon", pts:[[96,94],[124,101],[96,108]], fill:"#ef5350"},
+  {k:"rect", x:146, y:102, w:110, h:40, rx:6, fill:"#ffffff", solid:true},
+  {k:"rect", x:158, y:112, w:19, h:16, rx:3, fill:"url(#glassG)"},
+  {k:"rect", x:186, y:112, w:19, h:16, rx:3, fill:"url(#glassG)"},
+  {k:"rect", x:214, y:112, w:19, h:16, rx:3, fill:"url(#glassG)"},
+  {k:"rect", x:120, y:140, w:170, h:48, rx:6, fill:"#ffffff", solid:true},
+  {k:"rect", x:130, y:152, w:20, h:17, rx:3, fill:"url(#glassG)"},
+  {k:"rect", x:158, y:152, w:20, h:17, rx:3, fill:"url(#glassG)"},
+  {k:"rect", x:186, y:152, w:20, h:17, rx:3, fill:"url(#glassG)"},
+  {k:"circle", cx:244, cy:158, r:4.5, fill:"#263238"},
+  {k:"circle", cx:266, cy:158, r:4.5, fill:"#263238"},
+  {k:"path", d:"M248 168 q7 6 14 0", stroke:"#263238", sw:2.5},
+  {k:"rect", x:56, y:184, w:288, h:10, fill:"#8d6e63"},
+  {k:"polygon", pts:[[56,194],[344,194],[322,246],[82,246]], fill:"url(#hullG)", solid:true},
+  {k:"circle", cx:122, cy:220, r:7, fill:"#fff9c4", stroke:"#b71c1c", sw:2},
+  {k:"circle", cx:172, cy:220, r:7, fill:"#fff9c4", stroke:"#b71c1c", sw:2},
+  {k:"circle", cx:222, cy:220, r:7, fill:"#fff9c4", stroke:"#b71c1c", sw:2},
+  {k:"circle", cx:272, cy:220, r:7, fill:"#fff9c4", stroke:"#b71c1c", sw:2},
+  {k:"path", d:"M14 262 q16 -13 32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0", stroke:"#4fc3f7", sw:5}
+]},
+{ id:"taxi", name:"タクシー", emoji:"🚕", size:0.92, draw:[
+  {k:"ellipse", cx:200, cy:248, rx:158, ry:9, fill:"#000000", opacity:0.10},
+  {k:"polygon", pts:[[112,148],[128,96],[138,86],[240,86],[254,96],[276,148]], fill:"url(#taxiG)", solid:true},
+  {k:"rect", x:158, y:60, w:74, h:24, rx:8, fill:"#ffffff", stroke:"#f9a825", sw:3},
+  {k:"rect", x:181, y:66, w:28, h:12, rx:4, fill:"#ff9800"},
+  {k:"polygon", pts:[[126,140],[136,98],[143,94],[188,94],[188,140]], fill:"url(#glassG)"},
+  {k:"polygon", pts:[[198,94],[231,94],[243,98],[259,140],[198,140]], fill:"url(#glassG)"},
+  {k:"circle", cx:165, cy:114, r:6, fill:"#263238"},
+  {k:"circle", cx:167, cy:112, r:2, fill:"#ffffff"},
+  {k:"circle", cx:222, cy:114, r:6, fill:"#263238"},
+  {k:"circle", cx:224, cy:112, r:2, fill:"#ffffff"},
+  {k:"path", d:"M180 126 q14 10 28 0", stroke:"#263238", sw:3},
+  {k:"rect", x:58, y:142, w:284, h:64, rx:24, fill:"url(#taxiG)", solid:true},
+  {k:"rect", x:58, y:150, w:284, h:7, fill:"#ffffff", opacity:0.35},
+  {k:"rect", x:64, y:172, w:16, h:13, fill:"#263238"},
+  {k:"rect", x:80, y:172, w:16, h:13, fill:"#ffffff"},
+  {k:"rect", x:96, y:172, w:16, h:13, fill:"#263238"},
+  {k:"rect", x:112, y:172, w:16, h:13, fill:"#ffffff"},
+  {k:"rect", x:128, y:172, w:16, h:13, fill:"#263238"},
+  {k:"rect", x:272, y:172, w:16, h:13, fill:"#ffffff"},
+  {k:"rect", x:288, y:172, w:16, h:13, fill:"#263238"},
+  {k:"rect", x:304, y:172, w:16, h:13, fill:"#ffffff"},
+  {k:"rect", x:320, y:172, w:16, h:13, fill:"#263238"},
+  {k:"path", d:"M150 154 h82 v44 h-82 z", stroke:"#e65100", sw:3},
+  {k:"rect", x:202, y:164, w:20, h:7, rx:3.5, fill:"#e65100"},
+  {k:"circle", cx:330, cy:164, r:10, fill:"url(#lightG)", stroke:"#f9a825", sw:3},
+  {k:"rect", x:60, y:159, w:9, h:16, rx:4, fill:"#ff8a80"},
+  {k:"rect", x:50, y:198, w:300, h:11, rx:5.5, fill:"url(#metalG)", opacity:0.9},
+  {k:"circle", cx:118, cy:208, r:28, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:118, cy:208, r:13, fill:"url(#hubG)"},
+  {k:"circle", cx:118, cy:208, r:5, fill:"#78909c"},
+  {k:"circle", cx:282, cy:208, r:28, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:282, cy:208, r:13, fill:"url(#hubG)"},
+  {k:"circle", cx:282, cy:208, r:5, fill:"#78909c"}
+]},
+{ id:"garbage", name:"ごみしゅうしゅうしゃ", emoji:"🚛", size:1.08, draw:[
+  {k:"ellipse", cx:200, cy:246, rx:156, ry:9, fill:"#000000", opacity:0.10},
+  {k:"rect", x:46, y:94, w:188, h:112, rx:10, fill:"url(#garbageG)", solid:true},
+  {k:"polygon", pts:[[46,94],[234,94],[234,118],[46,130]], fill:"#ffffff", opacity:0.22},
+  {k:"path", d:"M84 100 v100 M122 100 v100 M160 100 v100 M198 100 v100", stroke:"#2e7d32", sw:4, opacity:0.5},
+  {k:"rect", x:46, y:190, w:188, h:16, fill:"#2e7d32", opacity:0.45},
+  {k:"circle", cx:88, cy:128, r:17, fill:"#ffffff", opacity:0.92},
+  {k:"path", d:"M78 128 q10 -13 20 0 q-4 3 -8 1 q2 -6 -2 -9 q-7 1 -10 8", stroke:"#43a047", sw:3.5},
+  {k:"rect", x:52, y:196, w:288, h:10, fill:"#37474f", opacity:0.85},
+  {k:"rect", x:232, y:122, w:108, h:84, rx:12, fill:"url(#garbageG)", solid:true},
+  {k:"rect", x:244, y:132, w:38, h:25, rx:5, fill:"url(#glassG)"},
+  {k:"polygon", pts:[[292,132],[312,132],[330,156],[292,156]], fill:"url(#glassG)"},
+  {k:"rect", x:232, y:170, w:108, h:11, fill:"#ffffff", opacity:0.85},
+  {k:"circle", cx:258, cy:196, r:5.5, fill:"#263238"},
+  {k:"circle", cx:260, cy:194, r:1.8, fill:"#ffffff"},
+  {k:"circle", cx:284, cy:196, r:5.5, fill:"#263238"},
+  {k:"circle", cx:286, cy:194, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M264 205 q7 6 14 0", stroke:"#263238", sw:3},
+  {k:"circle", cx:334, cy:188, r:7, fill:"url(#lightG)", stroke:"#f9a825", sw:2.5},
+  {k:"circle", cx:106, cy:210, r:26, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:106, cy:210, r:12, fill:"url(#hubG)"},
+  {k:"circle", cx:106, cy:210, r:5, fill:"#78909c"},
+  {k:"circle", cx:282, cy:210, r:26, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:282, cy:210, r:12, fill:"url(#hubG)"},
+  {k:"circle", cx:282, cy:210, r:5, fill:"#78909c"}
+]},
+{ id:"postal", name:"ゆうびんしゃ", emoji:"🚐", size:0.95, draw:[
+  {k:"ellipse", cx:196, cy:242, rx:150, ry:9, fill:"#000000", opacity:0.10},
+  {k:"rect", x:180, y:84, w:30, h:12, rx:6, fill:"#ffffff", stroke:"#c62828", sw:2.5},
+  {k:"rect", x:56, y:100, w:280, h:108, rx:16, fill:"url(#postalG)", solid:true},
+  {k:"rect", x:56, y:112, w:280, h:9, fill:"#ffffff", opacity:0.35},
+  {k:"rect", x:104, y:126, w:46, h:8, rx:3, fill:"#ffffff"},
+  {k:"rect", x:114, y:140, w:26, h:7, rx:3, fill:"#ffffff"},
+  {k:"rect", x:123, y:140, w:8, h:30, fill:"#ffffff"},
+  {k:"path", d:"M102 106 v96", stroke:"#8e1414", sw:3, opacity:0.5},
+  {k:"rect", x:250, y:114, w:34, h:30, rx:6, fill:"url(#glassG)"},
+  {k:"polygon", pts:[[296,114],[320,114],[332,140],[296,140]], fill:"url(#glassG)"},
+  {k:"rect", x:56, y:168, w:280, h:12, fill:"#ffffff", opacity:0.9},
+  {k:"circle", cx:238, cy:194, r:5.5, fill:"#263238"},
+  {k:"circle", cx:240, cy:192, r:1.8, fill:"#ffffff"},
+  {k:"circle", cx:264, cy:194, r:5.5, fill:"#263238"},
+  {k:"circle", cx:266, cy:192, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M244 203 q7 6 14 0", stroke:"#263238", sw:3},
+  {k:"circle", cx:330, cy:190, r:7, fill:"url(#lightG)", stroke:"#f9a825", sw:2.5},
+  {k:"circle", cx:116, cy:210, r:25, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:116, cy:210, r:11, fill:"url(#hubG)"},
+  {k:"circle", cx:116, cy:210, r:4.5, fill:"#78909c"},
+  {k:"circle", cx:278, cy:210, r:25, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:278, cy:210, r:11, fill:"url(#hubG)"},
+  {k:"circle", cx:278, cy:210, r:4.5, fill:"#78909c"}
+]},
+{ id:"mixer", name:"ミキサーしゃ", emoji:"🌀", size:1.08, draw:[
+  {k:"ellipse", cx:200, cy:246, rx:156, ry:9, fill:"#000000", opacity:0.10},
+  {k:"polygon", pts:[[52,196],[76,158],[96,168],[74,204]], fill:"#78909c", solid:true},
+  {k:"ellipse", cx:168, cy:148, rx:96, ry:63, fill:"url(#mixerG)", solid:true},
+  {k:"polygon", pts:[[104,100],[146,92],[128,204],[88,196]], fill:"#ffffff", opacity:0.5},
+  {k:"polygon", pts:[[168,88],[204,94],[182,206],[148,202]], fill:"#e65100", opacity:0.4},
+  {k:"ellipse", cx:168, cy:120, rx:66, ry:34, fill:"#ffffff", opacity:0.28},
+  {k:"polygon", pts:[[248,128],[282,148],[282,168],[248,178]], fill:"url(#mixerG)", solid:true},
+  {k:"rect", x:52, y:198, w:284, h:10, fill:"#37474f", opacity:0.85},
+  {k:"rect", x:272, y:120, w:66, h:88, rx:12, fill:"url(#mixerG)", solid:true},
+  {k:"rect", x:282, y:130, w:32, h:24, rx:5, fill:"url(#glassG)"},
+  {k:"polygon", pts:[[322,130],[334,130],[338,152],[322,152]], fill:"url(#glassG)"},
+  {k:"circle", cx:292, cy:172, r:5.5, fill:"#263238"},
+  {k:"circle", cx:294, cy:170, r:1.8, fill:"#ffffff"},
+  {k:"circle", cx:316, cy:172, r:5.5, fill:"#263238"},
+  {k:"circle", cx:318, cy:170, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M297 182 q7 6 14 0", stroke:"#263238", sw:3},
+  {k:"circle", cx:334, cy:192, r:7, fill:"url(#lightG)", stroke:"#f9a825", sw:2.5},
+  {k:"circle", cx:104, cy:212, r:25, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:104, cy:212, r:11, fill:"url(#hubG)"},
+  {k:"circle", cx:104, cy:212, r:4.5, fill:"#78909c"},
+  {k:"circle", cx:150, cy:212, r:25, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:150, cy:212, r:11, fill:"url(#hubG)"},
+  {k:"circle", cx:150, cy:212, r:4.5, fill:"#78909c"},
+  {k:"circle", cx:296, cy:212, r:25, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:296, cy:212, r:11, fill:"url(#hubG)"},
+  {k:"circle", cx:296, cy:212, r:4.5, fill:"#78909c"}
+]},
+{ id:"crane", name:"クレーンしゃ", emoji:"🏗️", size:1.08, draw:[
+  {k:"ellipse", cx:200, cy:248, rx:156, ry:9, fill:"#000000", opacity:0.10},
+  {k:"polygon", pts:[[138,178],[296,52],[310,64],[156,190]], fill:"url(#craneG)", solid:true},
+  {k:"path", d:"M170 156 L296 58 M186 168 L302 76", stroke:"#e65100", sw:3, opacity:0.55},
+  {k:"path", d:"M303 62 v64", stroke:"#37474f", sw:3},
+  {k:"path", d:"M294 126 h18 l-4 12 h-10 z", stroke:"#37474f", sw:2.5},
+  {k:"rect", x:288, y:140, w:30, h:24, rx:4, fill:"#ef5350", stroke:"#b71c1c", sw:2.5, solid:true},
+  {k:"rect", x:118, y:168, w:52, h:42, rx:8, fill:"#e65100", solid:true},
+  {k:"rect", x:128, y:176, w:32, h:22, rx:4, fill:"url(#glassG)"},
+  {k:"rect", x:52, y:196, w:292, h:12, fill:"#37474f", opacity:0.85},
+  {k:"rect", x:64, y:208, w:12, h:22, fill:"#546e7a"},
+  {k:"rect", x:316, y:208, w:12, h:22, fill:"#546e7a"},
+  {k:"rect", x:56, y:150, w:288, h:50, rx:12, fill:"url(#craneG)", solid:true},
+  {k:"rect", x:246, y:160, w:36, h:24, rx:5, fill:"url(#glassG)"},
+  {k:"polygon", pts:[[292,160],[314,160],[330,182],[292,182]], fill:"url(#glassG)"},
+  {k:"circle", cx:200, cy:192, r:5.5, fill:"#263238"},
+  {k:"circle", cx:202, cy:190, r:1.8, fill:"#ffffff"},
+  {k:"circle", cx:226, cy:192, r:5.5, fill:"#263238"},
+  {k:"circle", cx:228, cy:190, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M206 201 q7 6 14 0", stroke:"#263238", sw:3},
+  {k:"circle", cx:336, cy:188, r:7, fill:"url(#lightG)", stroke:"#f9a825", sw:2.5},
+  {k:"circle", cx:112, cy:212, r:26, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:112, cy:212, r:12, fill:"url(#hubG)"},
+  {k:"circle", cx:112, cy:212, r:5, fill:"#78909c"},
+  {k:"circle", cx:282, cy:212, r:26, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:282, cy:212, r:12, fill:"url(#hubG)"},
+  {k:"circle", cx:282, cy:212, r:5, fill:"#78909c"}
+]},
+{ id:"bulldozer", name:"ブルドーザー", emoji:"🚧", size:0.95, draw:[
+  {k:"ellipse", cx:195, cy:252, rx:150, ry:9, fill:"#000000", opacity:0.10},
+  {k:"rect", x:238, y:96, w:10, h:34, rx:4, fill:"#37474f"},
+  {k:"rect", x:120, y:142, w:140, h:68, rx:12, fill:"url(#bullG)", solid:true},
+  {k:"rect", x:176, y:92, w:66, h:58, rx:9, fill:"url(#bullG)", solid:true},
+  {k:"rect", x:184, y:100, w:50, h:34, rx:6, fill:"url(#glassG)"},
+  {k:"rect", x:120, y:152, w:140, h:8, fill:"#ffffff", opacity:0.3},
+  {k:"circle", cx:140, cy:182, r:5.5, fill:"#263238"},
+  {k:"circle", cx:142, cy:180, r:1.8, fill:"#ffffff"},
+  {k:"circle", cx:166, cy:182, r:5.5, fill:"#263238"},
+  {k:"circle", cx:168, cy:180, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M146 192 q7 6 14 0", stroke:"#263238", sw:3},
+  {k:"path", d:"M252 176 L292 160 M252 196 L292 200", stroke:"#37474f", sw:7},
+  {k:"rect", x:290, y:140, w:24, h:102, rx:10, fill:"url(#metalG)", solid:true},
+  {k:"rect", x:286, y:150, w:7, h:82, rx:3.5, fill:"#546e7a"},
+  {k:"rect", x:82, y:204, w:186, h:44, rx:22, fill:"#37474f", solid:true},
+  {k:"rect", x:94, y:214, w:162, h:24, rx:12, fill:"#546e7a"},
+  {k:"circle", cx:116, cy:226, r:8, fill:"#263238"},
+  {k:"circle", cx:152, cy:226, r:8, fill:"#263238"},
+  {k:"circle", cx:188, cy:226, r:8, fill:"#263238"},
+  {k:"circle", cx:224, cy:226, r:8, fill:"#263238"},
+  {k:"circle", cx:252, cy:226, r:8, fill:"#263238"}
+]},
+{ id:"forklift", name:"フォークリフト", emoji:"📦", size:0.98, draw:[
+  {k:"ellipse", cx:190, cy:250, rx:140, ry:9, fill:"#000000", opacity:0.10},
+  {k:"rect", x:96, y:100, w:8, h:56, fill:"#37474f"},
+  {k:"rect", x:150, y:100, w:8, h:56, fill:"#37474f"},
+  {k:"rect", x:90, y:92, w:76, h:10, rx:5, fill:"#37474f"},
+  {k:"rect", x:82, y:148, w:150, h:64, rx:14, fill:"url(#forkG)", solid:true},
+  {k:"rect", x:82, y:158, w:150, h:8, fill:"#ffffff", opacity:0.3},
+  {k:"circle", cx:120, cy:186, r:5.5, fill:"#263238"},
+  {k:"circle", cx:122, cy:184, r:1.8, fill:"#ffffff"},
+  {k:"circle", cx:146, cy:186, r:5.5, fill:"#263238"},
+  {k:"circle", cx:148, cy:184, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M126 196 q7 6 14 0", stroke:"#263238", sw:3},
+  {k:"rect", x:238, y:78, w:9, h:140, fill:"#37474f", solid:true},
+  {k:"rect", x:254, y:78, w:9, h:140, fill:"#37474f", solid:true},
+  {k:"path", d:"M242 108 h17 M242 140 h17 M242 172 h17", stroke:"#37474f", sw:5},
+  {k:"rect", x:272, y:158, w:46, h:42, rx:4, fill:"#d7a06a", stroke:"#a1662f", sw:3, solid:true},
+  {k:"path", d:"M272 179 h46 M295 158 v42", stroke:"#a1662f", sw:3},
+  {k:"rect", x:238, y:206, w:66, h:9, rx:4, fill:"url(#metalG)", solid:true},
+  {k:"circle", cx:216, cy:214, r:21, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:216, cy:214, r:10, fill:"url(#hubG)"},
+  {k:"circle", cx:216, cy:214, r:4, fill:"#78909c"},
+  {k:"circle", cx:112, cy:218, r:16, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:112, cy:218, r:7, fill:"url(#hubG)"},
+  {k:"circle", cx:112, cy:218, r:3, fill:"#78909c"}
+]},
+{ id:"loco", name:"きかんしゃ", emoji:"🚂", size:1.08, draw:[
+  {k:"ellipse", cx:200, cy:250, rx:156, ry:9, fill:"#000000", opacity:0.10},
+  {k:"rect", x:238, y:84, w:28, h:50, rx:5, fill:"#37474f", solid:true},
+  {k:"rect", x:230, y:76, w:44, h:13, rx:6, fill:"#263238"},
+  {k:"circle", cx:196, cy:112, r:15, fill:"#ffd54f", stroke:"#f9a825", sw:3},
+  {k:"rect", x:58, y:98, w:76, h:112, rx:10, fill:"url(#locoG)", solid:true},
+  {k:"rect", x:70, y:110, w:40, h:34, rx:6, fill:"url(#glassG)"},
+  {k:"rect", x:58, y:98, w:76, h:10, rx:5, fill:"#004d40", opacity:0.5},
+  {k:"rect", x:126, y:128, w:176, h:66, rx:30, fill:"url(#locoG)", solid:true},
+  {k:"circle", cx:290, cy:161, r:33, fill:"#004d40", solid:true},
+  {k:"circle", cx:290, cy:161, r:24, fill:"#00695c"},
+  {k:"circle", cx:280, cy:152, r:5.5, fill:"#263238"},
+  {k:"circle", cx:282, cy:150, r:1.8, fill:"#ffffff"},
+  {k:"circle", cx:302, cy:152, r:5.5, fill:"#263238"},
+  {k:"circle", cx:304, cy:150, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M282 168 q9 7 18 0", stroke:"#263238", sw:3},
+  {k:"circle", cx:290, cy:128, r:9, fill:"url(#lightG)", stroke:"#f9a825", sw:2.5},
+  {k:"rect", x:52, y:200, w:262, h:14, rx:6, fill:"#37474f"},
+  {k:"polygon", pts:[[300,196],[338,230],[300,230]], fill:"#c62828", solid:true},
+  {k:"path", d:"M306 214 h24", stroke:"#ffffff", sw:3, opacity:0.6},
+  {k:"circle", cx:104, cy:222, r:27, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:104, cy:222, r:17, fill:"none", stroke:"#90a4ae", sw:3},
+  {k:"circle", cx:104, cy:222, r:5, fill:"#78909c"},
+  {k:"circle", cx:196, cy:228, r:19, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:196, cy:228, r:11, fill:"none", stroke:"#90a4ae", sw:2.5},
+  {k:"circle", cx:196, cy:228, r:4, fill:"#78909c"},
+  {k:"circle", cx:262, cy:228, r:19, fill:"url(#tireG)", solid:true},
+  {k:"circle", cx:262, cy:228, r:11, fill:"none", stroke:"#90a4ae", sw:2.5},
+  {k:"circle", cx:262, cy:228, r:4, fill:"#78909c"},
+  {k:"rect", x:104, y:218, w:158, h:6, rx:3, fill:"#b0bec5"}
+]},
+{ id:"heli", name:"ヘリコプター", emoji:"🚁", size:1.08, draw:[
+  {k:"ellipse", cx:195, cy:252, rx:150, ry:9, fill:"#000000", opacity:0.10},
+  {k:"rect", x:52, y:82, w:286, h:9, rx:4.5, fill:"#37474f"},
+  {k:"rect", x:186, y:90, w:14, h:16, fill:"#546e7a"},
+  {k:"polygon", pts:[[112,148],[34,124],[34,140],[112,166]], fill:"url(#heliG)", solid:true},
+  {k:"rect", x:22, y:100, w:13, h:48, rx:6, fill:"url(#heliG)", solid:true},
+  {k:"rect", x:24, y:106, w:9, h:36, rx:4.5, fill:"#37474f"},
+  {k:"ellipse", cx:196, cy:162, rx:98, ry:64, fill:"url(#heliG)", solid:true},
+  {k:"rect", x:120, y:196, w:150, h:11, rx:5.5, fill:"#ef5350", opacity:0.85},
+  {k:"ellipse", cx:238, cy:156, rx:44, ry:40, fill:"url(#glassG)", solid:true},
+  {k:"polygon", pts:[[214,128],[232,124],[222,146]], fill:"#ffffff", opacity:0.5},
+  {k:"circle", cx:226, cy:158, r:6, fill:"#263238"},
+  {k:"circle", cx:228, cy:156, r:2, fill:"#ffffff"},
+  {k:"circle", cx:254, cy:158, r:6, fill:"#263238"},
+  {k:"circle", cx:256, cy:156, r:2, fill:"#ffffff"},
+  {k:"path", d:"M232 172 q8 7 16 0", stroke:"#263238", sw:3},
+  {k:"circle", cx:150, cy:140, r:11, fill:"#ffffff", opacity:0.9},
+  {k:"circle", cx:150, cy:140, r:5, fill:"#ef5350"},
+  {k:"path", d:"M150 218 v14 M240 218 v14", stroke:"#546e7a", sw:6},
+  {k:"rect", x:104, y:232, w:190, h:9, rx:4.5, fill:"url(#metalG)"}
+]},
+{ id:"rocket", name:"ロケット", emoji:"🚀", size:1.12, draw:[
+  {k:"ellipse", cx:168, cy:274, rx:118, ry:8, fill:"#000000", opacity:0.10},
+  {k:"polygon", pts:[[128,238],[74,290],[146,262]], fill:"#ff9800"},
+  {k:"polygon", pts:[[130,244],[100,278],[146,258]], fill:"#ffd54f"},
+  {k:"polygon", pts:[[128,232],[66,262],[100,198]], fill:"#e53935", solid:true},
+  {k:"polygon", pts:[[168,258],[204,268],[176,208]], fill:"#e53935", solid:true},
+  {k:"polygon", pts:[[322,46],[352,86],[182,256],[148,264],[98,212],[262,78]], fill:"url(#rocketG)", solid:true},
+  {k:"polygon", pts:[[322,46],[352,86],[322,112],[282,66]], fill:"#e53935", solid:true},
+  {k:"polygon", pts:[[238,124],[266,152],[240,176],[214,148]], fill:"#ef5350", opacity:0.75},
+  {k:"circle", cx:246, cy:118, r:21, fill:"url(#glassG)", stroke:"#78909c", sw:4},
+  {k:"circle", cx:238, cy:110, r:5.5, fill:"#263238"},
+  {k:"circle", cx:240, cy:108, r:1.8, fill:"#ffffff"},
+  {k:"circle", cx:256, cy:124, r:5.5, fill:"#263238"},
+  {k:"circle", cx:258, cy:122, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M240 132 q6 6 13 3", stroke:"#263238", sw:2.5},
+  {k:"circle", cx:196, cy:178, r:12, fill:"url(#glassG)", stroke:"#78909c", sw:3},
+  {k:"polygon", pts:[[150,232],[176,254],[160,262],[136,240]], fill:"#78909c", opacity:0.6}
+]},
+{ id:"elephant", name:"ぞうさん", emoji:"🐘", size:1.12, draw:[
+  {k:"ellipse", cx:200, cy:272, rx:150, ry:9, fill:"#000000", opacity:0.10},
+  {k:"path", d:"M104 150 q-26 6 -30 -18", stroke:"#87aed6", sw:10},
+  {k:"ellipse", cx:200, cy:218, rx:98, ry:52, fill:"url(#eleBody)", solid:true, stroke:"#6f9cc4", sw:3},
+  {k:"rect", x:128, y:226, w:30, h:38, rx:11, fill:"url(#eleDark)", solid:true, stroke:"#6f9cc4", sw:2.5},
+  {k:"rect", x:242, y:226, w:30, h:38, rx:11, fill:"url(#eleDark)", solid:true, stroke:"#6f9cc4", sw:2.5},
+  {k:"circle", cx:136, cy:262, r:4.5, fill:"#eceff1"}, {k:"circle", cx:148, cy:262, r:4.5, fill:"#eceff1"},
+  {k:"circle", cx:250, cy:262, r:4.5, fill:"#eceff1"}, {k:"circle", cx:262, cy:262, r:4.5, fill:"#eceff1"},
+  {k:"ellipse", cx:116, cy:138, rx:40, ry:54, fill:"url(#eleDark)", solid:true, stroke:"#6f9cc4", sw:3},
+  {k:"ellipse", cx:118, cy:140, rx:24, ry:38, fill:"url(#earG)"},
+  {k:"ellipse", cx:284, cy:138, rx:40, ry:54, fill:"url(#eleDark)", solid:true, stroke:"#6f9cc4", sw:3},
+  {k:"ellipse", cx:282, cy:140, rx:24, ry:38, fill:"url(#earG)"},
+  {k:"ellipse", cx:200, cy:140, rx:70, ry:64, fill:"url(#eleBody)", solid:true, stroke:"#6f9cc4", sw:3},
+  {k:"ellipse", cx:176, cy:104, rx:34, ry:18, fill:"#ffffff", opacity:0.35},
+  {k:"polygon", pts:[[148,178],[136,214],[156,196]], fill:"#fffde7", stroke:"#d7ccc8", sw:2, solid:true},
+  {k:"polygon", pts:[[252,178],[264,214],[244,196]], fill:"#fffde7", stroke:"#d7ccc8", sw:2, solid:true},
+  {k:"ellipse", cx:200, cy:186, rx:19, ry:42, fill:"url(#eleBody)", solid:true, stroke:"#6f9cc4", sw:3},
+  {k:"path", d:"M186 168 q14 7 28 0 M184 192 q16 8 32 0 M186 216 q14 7 28 0", stroke:"#6f9cc4", sw:3},
+  {k:"ellipse", cx:200, cy:226, rx:15, ry:9, fill:"url(#eleDark)"},
+  {k:"circle", cx:168, cy:128, r:7, fill:"#263238"}, {k:"circle", cx:170.5, cy:125.5, r:2.4, fill:"#ffffff"},
+  {k:"circle", cx:232, cy:128, r:7, fill:"#263238"}, {k:"circle", cx:234.5, cy:125.5, r:2.4, fill:"#ffffff"},
+  {k:"path", d:"M156 112 q10 -8 22 -3 M222 109 q12 -5 22 3", stroke:"#546e7a", sw:3},
+  {k:"circle", cx:146, cy:158, r:9, fill:"#f8bbd0", opacity:0.55}, {k:"circle", cx:254, cy:158, r:9, fill:"#f8bbd0", opacity:0.55}
+]},
+{ id:"dog", name:"いぬ", emoji:"🐶", size:0.82, draw:[
+  {k:"ellipse", cx:200, cy:266, rx:140, ry:9, fill:"#000000", opacity:0.10},
+  {k:"path", d:"M112 190 q-34 4 -42 -26 q-4 -20 12 -28", stroke:"#b07a45", sw:11},
+  {k:"ellipse", cx:200, cy:212, rx:88, ry:50, fill:"url(#dogG)", solid:true, stroke:"#8d5a2b", sw:3},
+  {k:"ellipse", cx:160, cy:196, rx:24, ry:16, fill:"#8d5a2b", opacity:0.55},
+  {k:"rect", x:140, y:232, w:26, h:30, rx:11, fill:"url(#dogG)", solid:true, stroke:"#8d5a2b", sw:2.5},
+  {k:"rect", x:234, y:232, w:26, h:30, rx:11, fill:"url(#dogG)", solid:true, stroke:"#8d5a2b", sw:2.5},
+  {k:"ellipse", cx:153, cy:262, rx:16, ry:6, fill:"#f6e3c2"}, {k:"ellipse", cx:247, cy:262, rx:16, ry:6, fill:"#f6e3c2"},
+  {k:"ellipse", cx:124, cy:132, rx:24, ry:52, fill:"#8d5a2b", solid:true, stroke:"#6d421e", sw:3},
+  {k:"ellipse", cx:276, cy:132, rx:24, ry:52, fill:"#8d5a2b", solid:true, stroke:"#6d421e", sw:3},
+  {k:"ellipse", cx:126, cy:140, rx:11, ry:34, fill:"#a9743f"},
+  {k:"ellipse", cx:274, cy:140, rx:11, ry:34, fill:"#a9743f"},
+  {k:"circle", cx:200, cy:138, r:66, fill:"url(#dogG)", solid:true, stroke:"#8d5a2b", sw:3},
+  {k:"ellipse", cx:172, cy:106, rx:30, ry:20, fill:"#ffffff", opacity:0.30},
+  {k:"ellipse", cx:238, cy:118, rx:22, ry:26, fill:"#8d5a2b", opacity:0.75},
+  {k:"ellipse", cx:200, cy:168, rx:36, ry:26, fill:"#f6e3c2", solid:true},
+  {k:"ellipse", cx:200, cy:156, rx:13, ry:9, fill:"#263238"},
+  {k:"ellipse", cx:196, cy:153, rx:4, ry:2.6, fill:"#78909c"},
+  {k:"path", d:"M200 165 v7 M200 172 q-8 9 -18 3 M200 172 q8 9 18 3", stroke:"#6d421e", sw:3},
+  {k:"rect", x:190, y:180, w:20, h:20, rx:9, fill:"#f48fb1", stroke:"#e5739a", sw:2},
+  {k:"circle", cx:166, cy:132, r:7, fill:"#263238"}, {k:"circle", cx:168.5, cy:129.5, r:2.4, fill:"#ffffff"},
+  {k:"circle", cx:234, cy:132, r:7, fill:"#263238"}, {k:"circle", cx:236.5, cy:129.5, r:2.4, fill:"#ffffff"},
+  {k:"circle", cx:148, cy:158, r:9, fill:"#f8bbd0", opacity:0.6}, {k:"circle", cx:252, cy:158, r:9, fill:"#f8bbd0", opacity:0.6},
+  {k:"path", d:"M158 196 q42 16 84 0", stroke:"#e53935", sw:10},
+  {k:"circle", cx:200, cy:206, r:8, fill:"#ffd54f", stroke:"#f9a825", sw:2.5}
+]},
+{ id:"cat", name:"ねこ", emoji:"🐱", size:0.85, draw:[
+  {k:"ellipse", cx:200, cy:264, rx:138, ry:9, fill:"#000000", opacity:0.10},
+  {k:"path", d:"M116 196 q-46 4 -52 -34 q-4 -28 16 -38", stroke:"#fb8c00", sw:12},
+  {k:"path", d:"M116 196 q-46 4 -52 -34", stroke:"#e65100", sw:4, opacity:0.5},
+  {k:"ellipse", cx:200, cy:214, rx:84, ry:48, fill:"url(#catG)", solid:true, stroke:"#e65100", sw:3},
+  {k:"ellipse", cx:200, cy:226, rx:44, ry:28, fill:"#fff3e0", opacity:0.9},
+  {k:"path", d:"M146 188 q6 14 2 28 M254 188 q-6 14 -2 28", stroke:"#e65100", sw:5, opacity:0.55},
+  {k:"rect", x:142, y:234, w:25, h:28, rx:11, fill:"url(#catG)", solid:true, stroke:"#e65100", sw:2.5},
+  {k:"rect", x:233, y:234, w:25, h:28, rx:11, fill:"url(#catG)", solid:true, stroke:"#e65100", sw:2.5},
+  {k:"ellipse", cx:154, cy:262, rx:15, ry:6, fill:"#fff3e0"}, {k:"ellipse", cx:246, cy:262, rx:15, ry:6, fill:"#fff3e0"},
+  {k:"polygon", pts:[[146,104],[138,52],[186,82]], fill:"url(#catG)", solid:true, stroke:"#e65100", sw:3},
+  {k:"polygon", pts:[[152,94],[148,68],[172,84]], fill:"#f8bbd0"},
+  {k:"polygon", pts:[[254,104],[262,52],[214,82]], fill:"url(#catG)", solid:true, stroke:"#e65100", sw:3},
+  {k:"polygon", pts:[[248,94],[252,68],[228,84]], fill:"#f8bbd0"},
+  {k:"circle", cx:200, cy:140, r:64, fill:"url(#catG)", solid:true, stroke:"#e65100", sw:3},
+  {k:"path", d:"M172 84 q4 12 1 22 M200 80 v22 M228 84 q-4 12 -1 22", stroke:"#e65100", sw:5, opacity:0.6},
+  {k:"ellipse", cx:174, cy:106, rx:26, ry:15, fill:"#ffffff", opacity:0.28},
+  {k:"ellipse", cx:168, cy:134, rx:9, ry:11, fill:"#2e7d32"},
+  {k:"ellipse", cx:232, cy:134, rx:9, ry:11, fill:"#2e7d32"},
+  {k:"circle", cx:168, cy:132, r:4.6, fill:"#263238"}, {k:"circle", cx:232, cy:132, r:4.6, fill:"#263238"},
+  {k:"circle", cx:170, cy:128, r:1.9, fill:"#ffffff"}, {k:"circle", cx:234, cy:128, r:1.9, fill:"#ffffff"},
+  {k:"polygon", pts:[[192,154],[208,154],[200,163]], fill:"#ef5350"},
+  {k:"path", d:"M200 163 v5 M200 168 q-7 8 -15 2 M200 168 q7 8 15 2", stroke:"#37474f", sw:2.8},
+  {k:"path", d:"M158 150 h-34 M160 162 l-32 8 M242 150 h34 M240 162 l32 8", stroke:"#90a4ae", sw:2.4},
+  {k:"circle", cx:150, cy:162, r:9, fill:"#f8bbd0", opacity:0.6}, {k:"circle", cx:250, cy:162, r:9, fill:"#f8bbd0", opacity:0.6},
+  {k:"path", d:"M164 190 q36 15 72 0", stroke:"#e53935", sw:8},
+  {k:"circle", cx:200, cy:198, r:8, fill:"#ffd54f", stroke:"#f9a825", sw:2.5}
+]},
+{ id:"rabbit", name:"うさぎ", emoji:"🐰", size:0.88, draw:[
+  {k:"ellipse", cx:200, cy:264, rx:132, ry:9, fill:"#000000", opacity:0.10},
+  {k:"circle", cx:112, cy:196, r:18, fill:"#ffffff", stroke:"#f0b8cd", sw:3, solid:true},
+  {k:"ellipse", cx:168, cy:52, rx:15, ry:48, fill:"url(#rabbitG)", solid:true, stroke:"#eec3d3", sw:3},
+  {k:"ellipse", cx:168, cy:56, rx:7.5, ry:34, fill:"url(#earG)"},
+  {k:"ellipse", cx:206, cy:46, rx:15, ry:50, fill:"url(#rabbitG)", solid:true, stroke:"#eec3d3", sw:3},
+  {k:"ellipse", cx:206, cy:50, rx:7.5, ry:36, fill:"url(#earG)"},
+  {k:"ellipse", cx:200, cy:216, rx:80, ry:46, fill:"url(#rabbitG)", solid:true, stroke:"#eec3d3", sw:3},
+  {k:"ellipse", cx:200, cy:224, rx:42, ry:27, fill:"#ffffff", opacity:0.9},
+  {k:"ellipse", cx:142, cy:256, rx:26, ry:10, fill:"#ffffff", stroke:"#f0b8cd", sw:2.5},
+  {k:"ellipse", cx:258, cy:256, rx:26, ry:10, fill:"#ffffff", stroke:"#f0b8cd", sw:2.5},
+  {k:"circle", cx:192, cy:150, r:58, fill:"url(#rabbitG)", solid:true, stroke:"#eec3d3", sw:3},
+  {k:"ellipse", cx:172, cy:122, rx:24, ry:14, fill:"#ffffff", opacity:0.5},
+  {k:"circle", cx:172, cy:144, r:6.5, fill:"#263238"}, {k:"circle", cx:174.5, cy:141.5, r:2.2, fill:"#ffffff"},
+  {k:"circle", cx:212, cy:144, r:6.5, fill:"#263238"}, {k:"circle", cx:214.5, cy:141.5, r:2.2, fill:"#ffffff"},
+  {k:"ellipse", cx:192, cy:160, rx:6, ry:4.6, fill:"#f48fb1"},
+  {k:"path", d:"M192 165 v5 M192 170 q-6 7 -13 1 M192 170 q6 7 13 1", stroke:"#37474f", sw:2.6},
+  {k:"rect", x:186, y:172, w:12, h:11, rx:3, fill:"#ffffff", stroke:"#cfd8dc", sw:1.5},
+  {k:"path", d:"M192 172 v11", stroke:"#cfd8dc", sw:1.5},
+  {k:"circle", cx:152, cy:164, r:9, fill:"#f8bbd0", opacity:0.75}, {k:"circle", cx:232, cy:164, r:9, fill:"#f8bbd0", opacity:0.75},
+  {k:"path", d:"M156 152 h-24 M158 162 l-22 6 M228 152 h24 M226 162 l22 6", stroke:"#cfd8dc", sw:2.2}
+]},
+{ id:"panda", name:"パンダ", emoji:"🐼", size:0.92, draw:[
+  {k:"ellipse", cx:200, cy:266, rx:140, ry:9, fill:"#000000", opacity:0.10},
+  {k:"ellipse", cx:200, cy:210, rx:88, ry:54, fill:"url(#pandaG)", solid:true, stroke:"#b0bec5", sw:3},
+  {k:"ellipse", cx:200, cy:220, rx:50, ry:34, fill:"#ffffff", opacity:0.95},
+  {k:"ellipse", cx:118, cy:196, rx:17, ry:34, fill:"#37474f", solid:true},
+  {k:"ellipse", cx:282, cy:196, rx:17, ry:34, fill:"#37474f", solid:true},
+  {k:"rect", x:142, y:238, w:30, h:26, rx:12, fill:"#37474f", solid:true},
+  {k:"rect", x:228, y:238, w:30, h:26, rx:12, fill:"#37474f", solid:true},
+  {k:"circle", cx:138, cy:88, r:22, fill:"#37474f", solid:true},
+  {k:"circle", cx:138, cy:88, r:10, fill:"#546e7a"},
+  {k:"circle", cx:262, cy:88, r:22, fill:"#37474f", solid:true},
+  {k:"circle", cx:262, cy:88, r:10, fill:"#546e7a"},
+  {k:"circle", cx:200, cy:142, r:64, fill:"url(#pandaG)", solid:true, stroke:"#b0bec5", sw:3},
+  {k:"ellipse", cx:174, cy:112, rx:28, ry:16, fill:"#ffffff", opacity:0.6},
+  {k:"ellipse", cx:170, cy:136, rx:13, ry:17, fill:"#37474f"},
+  {k:"ellipse", cx:230, cy:136, rx:13, ry:17, fill:"#37474f"},
+  {k:"circle", cx:170, cy:134, r:5.4, fill:"#ffffff"}, {k:"circle", cx:171, cy:135, r:2.6, fill:"#263238"}, {k:"circle", cx:168, cy:131, r:1.4, fill:"#ffffff"},
+  {k:"circle", cx:230, cy:134, r:5.4, fill:"#ffffff"}, {k:"circle", cx:231, cy:135, r:2.6, fill:"#263238"}, {k:"circle", cx:228, cy:131, r:1.4, fill:"#ffffff"},
+  {k:"ellipse", cx:200, cy:156, rx:8, ry:6, fill:"#263238"},
+  {k:"path", d:"M200 162 v4 M192 172 q8 7 16 0", stroke:"#37474f", sw:3},
+  {k:"circle", cx:152, cy:160, r:8, fill:"#f8bbd0", opacity:0.55}, {k:"circle", cx:248, cy:160, r:8, fill:"#f8bbd0", opacity:0.55},
+  {k:"path", d:"M286 178 q22 -30 12 -58", stroke:"#43a047", sw:6},
+  {k:"ellipse", cx:300, cy:112, rx:7, ry:16, fill:"#66bb6a"}, {k:"ellipse", cx:288, cy:128, rx:6, ry:13, fill:"#81c784"}
+]},
+{ id:"lion", name:"らいおん", emoji:"🦁", size:0.94, draw:[
+  {k:"ellipse", cx:200, cy:264, rx:142, ry:9, fill:"#000000", opacity:0.10},
+  {k:"path", d:"M118 186 q-34 12 -44 -14 q-5 -16 8 -24", stroke:"#f57c00", sw:10},
+  {k:"circle", cx:84, cy:142, r:11, fill:"#bf360c"},
+  {k:"ellipse", cx:200, cy:216, rx:82, ry:46, fill:"url(#lionG)", solid:true, stroke:"#e65100", sw:3},
+  {k:"ellipse", cx:200, cy:226, rx:44, ry:26, fill:"#ffe0b2", opacity:0.9},
+  {k:"rect", x:144, y:236, w:26, h:26, rx:11, fill:"url(#lionG)", solid:true, stroke:"#e65100", sw:2.5},
+  {k:"rect", x:230, y:236, w:26, h:26, rx:11, fill:"url(#lionG)", solid:true, stroke:"#e65100", sw:2.5},
+  {k:"ellipse", cx:157, cy:262, rx:15, ry:6, fill:"#ffe0b2"}, {k:"ellipse", cx:243, cy:262, rx:15, ry:6, fill:"#ffe0b2"},
+  {k:"circle", cx:200, cy:62, r:19, fill:"#d84315"}, {k:"circle", cx:248, cy:74, r:19, fill:"#e64a19"},
+  {k:"circle", cx:282, cy:104, r:19, fill:"#d84315"}, {k:"circle", cx:290, cy:144, r:19, fill:"#e64a19"},
+  {k:"circle", cx:274, cy:182, r:19, fill:"#d84315"}, {k:"circle", cx:240, cy:206, r:19, fill:"#e64a19"},
+  {k:"circle", cx:160, cy:206, r:19, fill:"#e64a19"}, {k:"circle", cx:126, cy:182, r:19, fill:"#d84315"},
+  {k:"circle", cx:110, cy:144, r:19, fill:"#e64a19"}, {k:"circle", cx:118, cy:104, r:19, fill:"#d84315"},
+  {k:"circle", cx:152, cy:74, r:19, fill:"#e64a19"},
+  {k:"circle", cx:200, cy:136, r:76, fill:"url(#maneG)", solid:true},
+  {k:"circle", cx:156, cy:92, r:13, fill:"#ffb74d", solid:true}, {k:"circle", cx:244, cy:92, r:13, fill:"#ffb74d", solid:true},
+  {k:"circle", cx:200, cy:140, r:56, fill:"#ffcc80", solid:true, stroke:"#f57c00", sw:2.5},
+  {k:"ellipse", cx:178, cy:110, rx:26, ry:14, fill:"#ffffff", opacity:0.35},
+  {k:"ellipse", cx:200, cy:164, rx:27, ry:19, fill:"#ffe0b2"},
+  {k:"polygon", pts:[[188,150],[212,150],[200,161]], fill:"#bf360c"},
+  {k:"path", d:"M200 161 v6 M200 167 q-8 8 -16 2 M200 167 q8 8 16 2", stroke:"#6d4c41", sw:3},
+  {k:"circle", cx:176, cy:132, r:6.5, fill:"#263238"}, {k:"circle", cx:178.5, cy:129.5, r:2.2, fill:"#ffffff"},
+  {k:"circle", cx:224, cy:132, r:6.5, fill:"#263238"}, {k:"circle", cx:226.5, cy:129.5, r:2.2, fill:"#ffffff"},
+  {k:"path", d:"M162 152 h-22 M164 162 l-20 6 M238 152 h22 M236 162 l20 6", stroke:"#bcaaa4", sw:2.2},
+  {k:"circle", cx:158, cy:158, r:1.6, fill:"#6d4c41", opacity:0.6}, {k:"circle", cx:242, cy:158, r:1.6, fill:"#6d4c41", opacity:0.6}
+]},
+{ id:"giraffe", name:"きりん", emoji:"🦒", size:1.12, draw:[
+  {k:"ellipse", cx:200, cy:286, rx:142, ry:8, fill:"#000000", opacity:0.10},
+  {k:"path", d:"M112 132 q-22 30 -14 58", stroke:"#ffb300", sw:8},
+  {k:"ellipse", cx:96, cy:198, rx:7, ry:13, fill:"#8d6e63"},
+  {k:"rect", x:134, y:176, w:18, h:104, rx:8, fill:"url(#busG)", solid:true, stroke:"#e69c00", sw:2.5},
+  {k:"rect", x:172, y:176, w:18, h:104, rx:8, fill:"url(#busG)", solid:true, stroke:"#e69c00", sw:2.5},
+  {k:"rect", x:220, y:176, w:18, h:104, rx:8, fill:"url(#busG)", solid:true, stroke:"#e69c00", sw:2.5},
+  {k:"rect", x:252, y:176, w:18, h:104, rx:8, fill:"url(#busG)", solid:true, stroke:"#e69c00", sw:2.5},
+  {k:"rect", x:132, y:272, w:22, h:11, rx:4, fill:"#8d6e63"}, {k:"rect", x:170, y:272, w:22, h:11, rx:4, fill:"#8d6e63"},
+  {k:"rect", x:218, y:272, w:22, h:11, rx:4, fill:"#8d6e63"}, {k:"rect", x:250, y:272, w:22, h:11, rx:4, fill:"#8d6e63"},
+  {k:"ellipse", cx:198, cy:148, rx:92, ry:48, fill:"url(#busG)", solid:true, stroke:"#e69c00", sw:3},
+  {k:"ellipse", cx:200, cy:172, rx:62, ry:22, fill:"#ffffff", opacity:0.25},
+  {k:"ellipse", cx:150, cy:130, rx:14, ry:10, fill:"#a9713d", opacity:0.9},
+  {k:"ellipse", cx:188, cy:156, rx:11, ry:13, fill:"#a9713d", opacity:0.9},
+  {k:"ellipse", cx:230, cy:126, rx:9, ry:8, fill:"#a9713d", opacity:0.9},
+  {k:"ellipse", cx:138, cy:162, rx:9, ry:7, fill:"#a9713d", opacity:0.9},
+  {k:"ellipse", cx:216, cy:164, rx:13, ry:9, fill:"#a9713d", opacity:0.85},
+  {k:"polygon", pts:[[236,120],[280,48],[306,58],[274,142]], fill:"url(#busG)", solid:true, stroke:"#e69c00", sw:3},
+  {k:"ellipse", cx:272, cy:92, rx:8, ry:6, fill:"#a9713d", opacity:0.9},
+  {k:"ellipse", cx:260, cy:114, rx:6, ry:5, fill:"#a9713d", opacity:0.9},
+  {k:"path", d:"M288 42 v-13 M308 40 v-13", stroke:"#a9713d", sw:5},
+  {k:"circle", cx:288, cy:26, r:6.5, fill:"#8d6e63", stroke:"#6d4c41", sw:2},
+  {k:"circle", cx:308, cy:24, r:6.5, fill:"#8d6e63", stroke:"#6d4c41", sw:2},
+  {k:"ellipse", cx:278, cy:50, rx:11, ry:7, fill:"url(#busG)", stroke:"#e69c00", sw:2},
+  {k:"ellipse", cx:304, cy:58, rx:28, ry:18, fill:"url(#busG)", solid:true, stroke:"#e69c00", sw:3},
+  {k:"ellipse", cx:322, cy:64, rx:15, ry:11, fill:"#ffe9b0", solid:true},
+  {k:"circle", cx:328, cy:62, r:2.8, fill:"#8d6e63"}, {k:"circle", cx:318, cy:66, r:2, fill:"#8d6e63"},
+  {k:"circle", cx:300, cy:52, r:5.2, fill:"#263238"}, {k:"circle", cx:301.8, cy:50.2, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M292 44 q-4 -3 -8 -2 M312 72 q7 5 13 1", stroke:"#6d4c41", sw:2.6}
+]},
+{ id:"hippo", name:"かば", emoji:"🦛", size:0.94, draw:[
+  {k:"ellipse", cx:200, cy:262, rx:146, ry:9, fill:"#000000", opacity:0.10},
+  {k:"ellipse", cx:200, cy:216, rx:96, ry:46, fill:"url(#hippoG)", solid:true, stroke:"#6d5f96", sw:3},
+  {k:"rect", x:138, y:232, w:28, h:26, rx:11, fill:"#877ca8", solid:true, stroke:"#6d5f96", sw:2.5},
+  {k:"rect", x:234, y:232, w:28, h:26, rx:11, fill:"#877ca8", solid:true, stroke:"#6d5f96", sw:2.5},
+  {k:"rect", x:142, y:250, w:8, h:8, rx:2.5, fill:"#ffffff"}, {k:"rect", x:154, y:250, w:8, h:8, rx:2.5, fill:"#ffffff"},
+  {k:"rect", x:238, y:250, w:8, h:8, rx:2.5, fill:"#ffffff"}, {k:"rect", x:250, y:250, w:8, h:8, rx:2.5, fill:"#ffffff"},
+  {k:"circle", cx:140, cy:84, r:13, fill:"url(#hippoG)", solid:true, stroke:"#6d5f96", sw:2.5},
+  {k:"circle", cx:140, cy:84, r:6, fill:"#d3c6e8"},
+  {k:"circle", cx:260, cy:84, r:13, fill:"url(#hippoG)", solid:true, stroke:"#6d5f96", sw:2.5},
+  {k:"circle", cx:260, cy:84, r:6, fill:"#d3c6e8"},
+  {k:"ellipse", cx:200, cy:148, rx:82, ry:66, fill:"url(#hippoG)", solid:true, stroke:"#6d5f96", sw:3},
+  {k:"ellipse", cx:172, cy:106, rx:34, ry:17, fill:"#ffffff", opacity:0.28},
+  {k:"ellipse", cx:200, cy:176, rx:60, ry:38, fill:"#d3c6e8", solid:true, stroke:"#a99bc9", sw:2.5},
+  {k:"ellipse", cx:176, cy:166, rx:7, ry:5, fill:"#5e5470"}, {k:"ellipse", cx:224, cy:166, rx:7, ry:5, fill:"#5e5470"},
+  {k:"path", d:"M172 188 q28 14 56 0", stroke:"#5e5470", sw:3.5},
+  {k:"rect", x:178, y:192, w:12, h:15, rx:3.5, fill:"#ffffff", stroke:"#cfd8dc", sw:1.5},
+  {k:"rect", x:210, y:192, w:12, h:15, rx:3.5, fill:"#ffffff", stroke:"#cfd8dc", sw:1.5},
+  {k:"circle", cx:168, cy:126, r:6.5, fill:"#263238"}, {k:"circle", cx:170.5, cy:123.5, r:2.2, fill:"#ffffff"},
+  {k:"circle", cx:232, cy:126, r:6.5, fill:"#263238"}, {k:"circle", cx:234.5, cy:123.5, r:2.2, fill:"#ffffff"},
+  {k:"path", d:"M156 110 q10 -7 21 -2 M223 108 q11 -5 21 2", stroke:"#5e5470", sw:3},
+  {k:"circle", cx:142, cy:152, r:9, fill:"#ce93d8", opacity:0.55}, {k:"circle", cx:258, cy:152, r:9, fill:"#ce93d8", opacity:0.55}
+]},
+{ id:"penguin", name:"ペンギン", emoji:"🐧", size:1.0, draw:[
+  {k:"ellipse", cx:200, cy:272, rx:112, ry:8, fill:"#000000", opacity:0.10},
+  {k:"ellipse", cx:168, cy:264, rx:24, ry:9, fill:"#fb8c00", stroke:"#e65100", sw:2},
+  {k:"ellipse", cx:234, cy:264, rx:24, ry:9, fill:"#fb8c00", stroke:"#e65100", sw:2},
+  {k:"ellipse", cx:118, cy:176, rx:16, ry:48, fill:"#263238", solid:true, stroke:"#101c22", sw:2.5},
+  {k:"ellipse", cx:282, cy:176, rx:16, ry:48, fill:"#263238", solid:true, stroke:"#101c22", sw:2.5},
+  {k:"ellipse", cx:200, cy:166, rx:82, ry:98, fill:"url(#penguinG)", solid:true, stroke:"#101c22", sw:3},
+  {k:"ellipse", cx:200, cy:192, rx:55, ry:68, fill:"#ffffff", solid:true},
+  {k:"ellipse", cx:200, cy:222, rx:34, ry:38, fill:"#eceff1", opacity:0.7},
+  {k:"ellipse", cx:176, cy:104, rx:24, ry:20, fill:"#ffffff"},
+  {k:"ellipse", cx:224, cy:104, rx:24, ry:20, fill:"#ffffff"},
+  {k:"path", d:"M188 74 q12 -12 24 0", stroke:"#263238", sw:5},
+  {k:"circle", cx:178, cy:106, r:6.5, fill:"#263238"}, {k:"circle", cx:180.5, cy:103.5, r:2.2, fill:"#ffffff"},
+  {k:"circle", cx:222, cy:106, r:6.5, fill:"#263238"}, {k:"circle", cx:224.5, cy:103.5, r:2.2, fill:"#ffffff"},
+  {k:"polygon", pts:[[186,116],[214,116],[200,132]], fill:"#fb8c00", stroke:"#e65100", sw:2},
+  {k:"ellipse", cx:197, cy:120, rx:5, ry:2.6, fill:"#ffcc80"},
+  {k:"circle", cx:158, cy:124, r:8, fill:"#f8bbd0", opacity:0.7}, {k:"circle", cx:242, cy:124, r:8, fill:"#f8bbd0", opacity:0.7},
+  {k:"path", d:"M168 236 q32 12 64 0", stroke:"#e53935", sw:9},
+  {k:"rect", x:188, y:228, w:24, h:18, rx:5, fill:"#e53935", stroke:"#b71c1c", sw:2}
+]},
+{ id:"dino", name:"きょうりゅう", emoji:"🦕", size:1.12, draw:[
+  {k:"ellipse", cx:195, cy:268, rx:146, ry:9, fill:"#000000", opacity:0.10},
+  {k:"polygon", pts:[[96,152],[24,192],[28,214],[100,208]], fill:"url(#dinoG)", solid:true, stroke:"#2e7d32", sw:3},
+  {k:"polygon", pts:[[52,178],[42,164],[64,168]], fill:"#2e7d32"}, {k:"polygon", pts:[[76,164],[70,148],[90,156]], fill:"#2e7d32"},
+  {k:"rect", x:124, y:202, w:26, h:56, rx:11, fill:"#388e3c", solid:true, stroke:"#2e7d32", sw:2.5},
+  {k:"rect", x:212, y:202, w:26, h:56, rx:11, fill:"#388e3c", solid:true, stroke:"#2e7d32", sw:2.5},
+  {k:"ellipse", cx:180, cy:170, rx:98, ry:60, fill:"url(#dinoG)", solid:true, stroke:"#2e7d32", sw:3},
+  {k:"ellipse", cx:188, cy:196, rx:60, ry:32, fill:"#dcedc8", opacity:0.9},
+  {k:"rect", x:144, y:206, w:27, h:56, rx:12, fill:"url(#dinoG)", solid:true, stroke:"#2e7d32", sw:2.5},
+  {k:"rect", x:230, y:206, w:27, h:56, rx:12, fill:"url(#dinoG)", solid:true, stroke:"#2e7d32", sw:2.5},
+  {k:"ellipse", cx:152, cy:261, rx:11, ry:4.5, fill:"#ffffff"}, {k:"ellipse", cx:165, cy:261, rx:11, ry:4.5, fill:"#ffffff"},
+  {k:"ellipse", cx:239, cy:261, rx:11, ry:4.5, fill:"#ffffff"}, {k:"ellipse", cx:252, cy:261, rx:11, ry:4.5, fill:"#ffffff"},
+  {k:"polygon", pts:[[238,142],[294,60],[320,72],[274,162]], fill:"url(#dinoG)", solid:true, stroke:"#2e7d32", sw:3},
+  {k:"polygon", pts:[[112,132],[104,112],[126,118]], fill:"#1b5e20"}, {k:"polygon", pts:[[150,120],[144,98],[168,108]], fill:"#1b5e20"},
+  {k:"polygon", pts:[[192,118],[188,96],[212,108]], fill:"#1b5e20"}, {k:"polygon", pts:[[232,126],[232,106],[252,116]], fill:"#1b5e20"},
+  {k:"polygon", pts:[[258,102],[262,84],[278,96]], fill:"#1b5e20"}, {k:"polygon", pts:[[280,80],[288,64],[300,78]], fill:"#1b5e20"},
+  {k:"circle", cx:140, cy:150, r:9, fill:"#2e7d32", opacity:0.5}, {k:"circle", cx:180, cy:138, r:7, fill:"#2e7d32", opacity:0.45},
+  {k:"ellipse", cx:314, cy:66, rx:27, ry:17, fill:"url(#dinoG)", solid:true, stroke:"#2e7d32", sw:3},
+  {k:"ellipse", cx:326, cy:71, rx:14, ry:9, fill:"#c5e1a5", solid:true},
+  {k:"circle", cx:332, cy:67, r:2.4, fill:"#33691e"},
+  {k:"circle", cx:306, cy:60, r:5.2, fill:"#263238"}, {k:"circle", cx:307.8, cy:58.2, r:1.8, fill:"#ffffff"},
+  {k:"path", d:"M316 77 q8 5 14 1 M298 50 q-4 -3 -8 -2", stroke:"#33691e", sw:2.6},
+  {k:"circle", cx:296, cy:74, r:6, fill:"#aed581", opacity:0.8}
+]},
+{ id:"horse", name:"うま", emoji:"🐴", size:1.08, draw:[
+  {k:"ellipse", cx:195, cy:266, rx:150, ry:9, fill:"#000000", opacity:0.10},
+  {k:"path", d:"M88 132 q-28 46 -14 98 q3 14 14 18", stroke:"#4e2c10", sw:13},
+  {k:"rect", x:116, y:194, w:20, h:62, rx:9, fill:"#8d5a2b", solid:true, stroke:"#6d421e", sw:2.5},
+  {k:"rect", x:158, y:198, w:20, h:58, rx:9, fill:"#8d5a2b", solid:true, stroke:"#6d421e", sw:2.5},
+  {k:"rect", x:214, y:198, w:20, h:58, rx:9, fill:"#8d5a2b", solid:true, stroke:"#6d421e", sw:2.5},
+  {k:"rect", x:248, y:194, w:20, h:62, rx:9, fill:"#8d5a2b", solid:true, stroke:"#6d421e", sw:2.5},
+  {k:"rect", x:112, y:248, w:28, h:11, rx:5, fill:"#37474f"}, {k:"rect", x:244, y:248, w:28, h:11, rx:5, fill:"#37474f"},
+  {k:"ellipse", cx:182, cy:158, rx:98, ry:57, fill:"url(#horseG)", solid:true, stroke:"#6d421e", sw:3},
+  {k:"ellipse", cx:170, cy:136, rx:56, ry:22, fill:"#ffffff", opacity:0.22},
+  {k:"ellipse", cx:190, cy:186, rx:58, ry:28, fill:"#ffffff", opacity:0.16},
+  {k:"rect", x:146, y:102, w:62, h:38, rx:10, fill:"#e53935", solid:true, stroke:"#b71c1c", sw:2.5},
+  {k:"rect", x:146, y:102, w:62, h:10, rx:5, fill:"#ffffff", opacity:0.9},
+  {k:"rect", x:146, y:130, w:62, h:8, rx:4, fill:"#ffd54f"},
+  {k:"polygon", pts:[[236,138],[286,56],[322,72],[276,166]], fill:"url(#horseG)", solid:true, stroke:"#6d421e", sw:3},
+  {k:"path", d:"M248 122 L292 58", stroke:"#4e2c10", sw:15},
+  {k:"path", d:"M258 128 L296 72", stroke:"#6d3a17", sw:6, opacity:0.7},
+  {k:"polygon", pts:[[282,54],[278,28],[304,44]], fill:"url(#horseG)", solid:true, stroke:"#6d421e", sw:2.5},
+  {k:"polygon", pts:[[306,52],[314,28],[326,52]], fill:"url(#horseG)", solid:true, stroke:"#6d421e", sw:2.5},
+  {k:"ellipse", cx:314, cy:74, rx:36, ry:20, fill:"url(#horseG)", solid:true, stroke:"#6d421e", sw:3},
+  {k:"ellipse", cx:336, cy:82, rx:17, ry:13, fill:"#c68d54", solid:true},
+  {k:"circle", cx:340, cy:80, r:2.8, fill:"#4e2c10"}, {k:"circle", cx:330, cy:84, r:2, fill:"#4e2c10"},
+  {k:"circle", cx:304, cy:64, r:6, fill:"#263238"}, {k:"circle", cx:306.2, cy:61.8, r:2, fill:"#ffffff"},
+  {k:"path", d:"M296 52 q-5 -4 -10 -3 M324 92 q9 5 16 1", stroke:"#4e2c10", sw:2.6}
+]},
+{ id:"cow", name:"うし", emoji:"🐮", size:0.97, draw:[
+  {k:"ellipse", cx:200, cy:262, rx:148, ry:9, fill:"#000000", opacity:0.10},
+  {k:"path", d:"M110 150 q-16 38 -6 70", stroke:"#90a4ae", sw:8},
+  {k:"circle", cx:104, cy:224, r:8, fill:"#37474f"},
+  {k:"ellipse", cx:200, cy:208, rx:92, ry:52, fill:"url(#cowG)", solid:true, stroke:"#90a4ae", sw:3},
+  {k:"ellipse", cx:142, cy:186, rx:26, ry:18, fill:"#37474f", opacity:0.9},
+  {k:"ellipse", cx:238, cy:222, rx:22, ry:15, fill:"#37474f", opacity:0.88},
+  {k:"ellipse", cx:178, cy:232, rx:15, ry:10, fill:"#37474f", opacity:0.8},
+  {k:"ellipse", cx:200, cy:238, rx:26, ry:13, fill:"#f8bbd0", stroke:"#e58bab", sw:2},
+  {k:"circle", cx:188, cy:240, r:3.4, fill:"#e58bab"}, {k:"circle", cx:200, cy:243, r:3.4, fill:"#e58bab"}, {k:"circle", cx:212, cy:240, r:3.4, fill:"#e58bab"},
+  {k:"rect", x:132, y:232, w:24, h:26, rx:10, fill:"url(#cowG)", solid:true, stroke:"#90a4ae", sw:2.5},
+  {k:"rect", x:244, y:232, w:24, h:26, rx:10, fill:"url(#cowG)", solid:true, stroke:"#90a4ae", sw:2.5},
+  {k:"ellipse", cx:144, cy:258, rx:13, ry:5.5, fill:"#37474f"}, {k:"ellipse", cx:256, cy:258, rx:13, ry:5.5, fill:"#37474f"},
+  {k:"polygon", pts:[[148,96],[124,70],[152,64]], fill:"#ffe9b8", stroke:"#d9a94f", sw:2.5, solid:true},
+  {k:"polygon", pts:[[252,96],[276,70],[248,64]], fill:"#ffe9b8", stroke:"#d9a94f", sw:2.5, solid:true},
+  {k:"ellipse", cx:132, cy:116, rx:22, ry:12, fill:"url(#cowG)", solid:true, stroke:"#90a4ae", sw:2.5},
+  {k:"ellipse", cx:134, cy:117, rx:11, ry:6, fill:"#f8bbd0"},
+  {k:"ellipse", cx:268, cy:116, rx:22, ry:12, fill:"url(#cowG)", solid:true, stroke:"#90a4ae", sw:2.5},
+  {k:"ellipse", cx:266, cy:117, rx:11, ry:6, fill:"#f8bbd0"},
+  {k:"ellipse", cx:200, cy:138, rx:62, ry:56, fill:"url(#cowG)", solid:true, stroke:"#90a4ae", sw:3},
+  {k:"ellipse", cx:238, cy:104, rx:20, ry:14, fill:"#37474f", opacity:0.88},
+  {k:"ellipse", cx:172, cy:108, rx:24, ry:13, fill:"#ffffff", opacity:0.45},
+  {k:"ellipse", cx:200, cy:168, rx:38, ry:24, fill:"#f8bbd0", solid:true, stroke:"#e58bab", sw:2.5},
+  {k:"circle", cx:186, cy:166, r:4, fill:"#c2708a"}, {k:"circle", cx:214, cy:166, r:4, fill:"#c2708a"},
+  {k:"path", d:"M188 178 q12 8 24 0", stroke:"#a1556f", sw:2.8},
+  {k:"circle", cx:174, cy:132, r:6.5, fill:"#263238"}, {k:"circle", cx:176.5, cy:129.5, r:2.2, fill:"#ffffff"},
+  {k:"circle", cx:226, cy:132, r:6.5, fill:"#263238"}, {k:"circle", cx:228.5, cy:129.5, r:2.2, fill:"#ffffff"},
+  {k:"circle", cx:156, cy:152, r:8, fill:"#f8bbd0", opacity:0.6}, {k:"circle", cx:244, cy:152, r:8, fill:"#f8bbd0", opacity:0.6},
+  {k:"path", d:"M176 84 q24 -10 48 0", stroke:"#5d4037", sw:7, opacity:0.75}
+]},
+{ id:"pig", name:"ぶた", emoji:"🐷", size:0.97, draw:[
+  {k:"ellipse", cx:200, cy:260, rx:146, ry:9, fill:"#000000", opacity:0.10},
+  {k:"path", d:"M112 150 q-22 -4 -18 -24 q3 -14 16 -11 q11 3 7 13 q-3 8 -11 5", stroke:"#ec407a", sw:5.5},
+  {k:"ellipse", cx:200, cy:208, rx:94, ry:52, fill:"url(#pigG)", solid:true, stroke:"#e5739a", sw:3},
+  {k:"ellipse", cx:168, cy:182, rx:48, ry:22, fill:"#ffffff", opacity:0.30},
+  {k:"rect", x:136, y:230, w:24, h:24, rx:10, fill:"#f48fb1", solid:true, stroke:"#e5739a", sw:2.5},
+  {k:"rect", x:240, y:230, w:24, h:24, rx:10, fill:"#f48fb1", solid:true, stroke:"#e5739a", sw:2.5},
+  {k:"rect", x:132, y:248, w:32, h:9, rx:4.5, fill:"#c1517a"}, {k:"rect", x:236, y:248, w:32, h:9, rx:4.5, fill:"#c1517a"},
+  {k:"polygon", pts:[[148,100],[140,58],[184,80]], fill:"url(#pigG)", solid:true, stroke:"#e5739a", sw:3},
+  {k:"polygon", pts:[[154,90],[150,70],[172,82]], fill:"#f8bbd0"},
+  {k:"polygon", pts:[[252,100],[260,58],[216,80]], fill:"url(#pigG)", solid:true, stroke:"#e5739a", sw:3},
+  {k:"polygon", pts:[[246,90],[250,70],[228,82]], fill:"#f8bbd0"},
+  {k:"circle", cx:200, cy:140, r:62, fill:"url(#pigG)", solid:true, stroke:"#e5739a", sw:3},
+  {k:"ellipse", cx:174, cy:108, rx:28, ry:15, fill:"#ffffff", opacity:0.35},
+  {k:"ellipse", cx:200, cy:156, rx:26, ry:20, fill:"#f48fb1", solid:true, stroke:"#e5739a", sw:3},
+  {k:"ellipse", cx:200, cy:148, rx:16, ry:6, fill:"#ffffff", opacity:0.35},
+  {k:"circle", cx:190, cy:156, r:4.2, fill:"#c1517a"}, {k:"circle", cx:210, cy:156, r:4.2, fill:"#c1517a"},
+  {k:"circle", cx:168, cy:128, r:6.5, fill:"#263238"}, {k:"circle", cx:170.5, cy:125.5, r:2.2, fill:"#ffffff"},
+  {k:"circle", cx:232, cy:128, r:6.5, fill:"#263238"}, {k:"circle", cx:234.5, cy:125.5, r:2.2, fill:"#ffffff"},
+  {k:"path", d:"M186 182 q14 9 28 0", stroke:"#c1517a", sw:3},
+  {k:"circle", cx:150, cy:152, r:9, fill:"#f8bbd0", opacity:0.7}, {k:"circle", cx:250, cy:152, r:9, fill:"#f8bbd0", opacity:0.7}
+]},
+{ id:"sheep", name:"ひつじ", emoji:"🐑", size:0.97, draw:[
+  {k:"ellipse", cx:200, cy:260, rx:146, ry:9, fill:"#000000", opacity:0.10},
+  {k:"rect", x:136, y:210, w:18, h:44, rx:8, fill:"#5d4037", solid:true},
+  {k:"rect", x:168, y:214, w:18, h:40, rx:8, fill:"#5d4037", solid:true},
+  {k:"rect", x:216, y:214, w:18, h:40, rx:8, fill:"#5d4037", solid:true},
+  {k:"rect", x:246, y:210, w:18, h:44, rx:8, fill:"#5d4037", solid:true},
+  {k:"ellipse", cx:188, cy:172, rx:96, ry:58, fill:"url(#sheepG)", solid:true},
+  {k:"circle", cx:108, cy:148, r:25, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2.5},
+  {k:"circle", cx:122, cy:118, r:27, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2.5},
+  {k:"circle", cx:156, cy:106, r:29, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2.5},
+  {k:"circle", cx:194, cy:104, r:28, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2.5},
+  {k:"circle", cx:230, cy:112, r:27, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2.5},
+  {k:"circle", cx:256, cy:140, r:25, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2.5},
+  {k:"circle", cx:110, cy:184, r:23, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2.5},
+  {k:"circle", cx:252, cy:188, r:23, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2.5},
+  {k:"circle", cx:150, cy:196, r:20, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2.5},
+  {k:"circle", cx:214, cy:200, r:20, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2.5},
+  {k:"ellipse", cx:266, cy:142, rx:17, ry:10, fill:"#5d4037", solid:true},
+  {k:"ellipse", cx:268, cy:143, rx:9, ry:5, fill:"#f8bbd0"},
+  {k:"ellipse", cx:292, cy:158, rx:28, ry:36, fill:"#5d4037", solid:true, stroke:"#3e2723", sw:2.5},
+  {k:"circle", cx:278, cy:110, r:12, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2},
+  {k:"circle", cx:294, cy:104, r:13, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2},
+  {k:"circle", cx:308, cy:114, r:11, fill:"#ffffff", solid:true, stroke:"#d8cfc9", sw:2},
+  {k:"circle", cx:280, cy:150, r:5.2, fill:"#ffffff"}, {k:"circle", cx:281, cy:151, r:2.6, fill:"#263238"}, {k:"circle", cx:278.5, cy:147.5, r:1.3, fill:"#ffffff"},
+  {k:"circle", cx:302, cy:150, r:5.2, fill:"#ffffff"}, {k:"circle", cx:303, cy:151, r:2.6, fill:"#263238"}, {k:"circle", cx:300.5, cy:147.5, r:1.3, fill:"#ffffff"},
+  {k:"ellipse", cx:291, cy:168, rx:5.5, ry:4.4, fill:"#f48fb1"},
+  {k:"path", d:"M283 179 q8 7 16 0", stroke:"#d7ccc8", sw:2.8}
+]},
+{ id:"monkey", name:"さる", emoji:"🐵", size:0.94, draw:[
+  {k:"ellipse", cx:200, cy:260, rx:140, ry:9, fill:"#000000", opacity:0.10},
+  {k:"path", d:"M128 192 q-54 8 -62 -32 q-5 -32 24 -42 q22 -7 27 12", stroke:"#795548", sw:10},
+  {k:"ellipse", cx:200, cy:196, rx:76, ry:56, fill:"url(#monkeyG)", solid:true, stroke:"#5d4037", sw:3},
+  {k:"ellipse", cx:202, cy:206, rx:46, ry:40, fill:"#d7b49a", opacity:0.95},
+  {k:"path", d:"M252 176 q28 14 24 46", stroke:"#795548", sw:12},
+  {k:"ellipse", cx:138, cy:248, rx:27, ry:10, fill:"#8d6e63", solid:true}, {k:"ellipse", cx:252, cy:248, rx:27, ry:10, fill:"#8d6e63", solid:true},
+  {k:"circle", cx:126, cy:116, r:17, fill:"url(#monkeyG)", solid:true, stroke:"#5d4037", sw:2.5},
+  {k:"circle", cx:126, cy:116, r:9, fill:"#d7b49a"},
+  {k:"circle", cx:274, cy:116, r:17, fill:"url(#monkeyG)", solid:true, stroke:"#5d4037", sw:2.5},
+  {k:"circle", cx:274, cy:116, r:9, fill:"#d7b49a"},
+  {k:"circle", cx:200, cy:124, r:52, fill:"url(#monkeyG)", solid:true, stroke:"#5d4037", sw:3},
+  {k:"ellipse", cx:200, cy:118, rx:36, ry:27, fill:"#d7b49a"},
+  {k:"ellipse", cx:200, cy:148, rx:26, ry:18, fill:"#d7b49a"},
+  {k:"circle", cx:182, cy:116, r:6.5, fill:"#263238"}, {k:"circle", cx:184.5, cy:113.5, r:2.2, fill:"#ffffff"},
+  {k:"circle", cx:218, cy:116, r:6.5, fill:"#263238"}, {k:"circle", cx:220.5, cy:113.5, r:2.2, fill:"#ffffff"},
+  {k:"ellipse", cx:200, cy:140, rx:5, ry:4, fill:"#a1887f"},
+  {k:"path", d:"M186 154 q14 11 28 0", stroke:"#5d4037", sw:3},
+  {k:"circle", cx:164, cy:140, r:8, fill:"#f8bbd0", opacity:0.6}, {k:"circle", cx:236, cy:140, r:8, fill:"#f8bbd0", opacity:0.6},
+  {k:"path", d:"M172 82 q28 -16 56 0", stroke:"#5d4037", sw:7, opacity:0.65},
+  {k:"path", d:"M188 74 q12 -12 24 0", stroke:"#5d4037", sw:6, opacity:0.65}
+]},
+{ id:"koala", name:"コアラ", emoji:"🐨", size:0.94, draw:[
+  {k:"ellipse", cx:200, cy:264, rx:118, ry:8, fill:"#000000", opacity:0.10},
+  {k:"rect", x:102, y:92, w:26, h:156, rx:11, fill:"#795548", solid:true, stroke:"#5d4037", sw:2.5},
+  {k:"path", d:"M112 128 q-7 52 2 104", stroke:"#5d4037", sw:4, opacity:0.5},
+  {k:"path", d:"M122 120 q26 -18 44 -8", stroke:"#795548", sw:9},
+  {k:"circle", cx:94, cy:80, r:18, fill:"#66bb6a"}, {k:"circle", cx:122, cy:66, r:15, fill:"#81c784"},
+  {k:"circle", cx:78, cy:100, r:13, fill:"#81c784"}, {k:"circle", cx:178, cy:104, r:12, fill:"#66bb6a"},
+  {k:"circle", cx:298, cy:72, r:16, fill:"#66bb6a"}, {k:"circle", cx:318, cy:92, r:13, fill:"#81c784"},
+  {k:"ellipse", cx:214, cy:196, rx:68, ry:58, fill:"url(#koalaG)", solid:true, stroke:"#607d8b", sw:3},
+  {k:"ellipse", cx:216, cy:208, rx:42, ry:38, fill:"#eceff1", opacity:0.9},
+  {k:"ellipse", cx:152, cy:182, rx:15, ry:28, fill:"url(#koalaG)", solid:true, stroke:"#607d8b", sw:2.5},
+  {k:"ellipse", cx:278, cy:186, rx:15, ry:26, fill:"url(#koalaG)", solid:true, stroke:"#607d8b", sw:2.5},
+  {k:"ellipse", cx:184, cy:250, rx:21, ry:9, fill:"#607d8b"}, {k:"ellipse", cx:248, cy:250, rx:21, ry:9, fill:"#607d8b"},
+  {k:"circle", cx:148, cy:102, r:28, fill:"#90a4ae", solid:true, stroke:"#607d8b", sw:2.5},
+  {k:"circle", cx:148, cy:102, r:17, fill:"#eceff1"},
+  {k:"circle", cx:262, cy:102, r:28, fill:"#90a4ae", solid:true, stroke:"#607d8b", sw:2.5},
+  {k:"circle", cx:262, cy:102, r:17, fill:"#eceff1"},
+  {k:"circle", cx:205, cy:116, r:48, fill:"url(#koalaG)", solid:true, stroke:"#607d8b", sw:3},
+  {k:"ellipse", cx:205, cy:124, rx:14, ry:22, fill:"#37474f"},
+  {k:"ellipse", cx:200, cy:114, rx:5, ry:9, fill:"#90a4ae"},
+  {k:"circle", cx:176, cy:106, r:6, fill:"#263238"}, {k:"circle", cx:178.2, cy:103.8, r:2, fill:"#ffffff"},
+  {k:"circle", cx:234, cy:106, r:6, fill:"#263238"}, {k:"circle", cx:236.2, cy:103.8, r:2, fill:"#ffffff"},
+  {k:"path", d:"M194 152 q11 9 22 0", stroke:"#37474f", sw:3},
+  {k:"circle", cx:164, cy:130, r:8, fill:"#f8bbd0", opacity:0.55}, {k:"circle", cx:246, cy:130, r:8, fill:"#f8bbd0", opacity:0.55}
+]},
+{ id:"kangaroo", name:"カンガルー", emoji:"🦘", size:0.97, draw:[
+  {k:"ellipse", cx:195, cy:262, rx:142, ry:9, fill:"#000000", opacity:0.10},
+  {k:"polygon", pts:[[170,198],[54,240],[48,256],[178,234]], fill:"url(#kangarooG)", solid:true, stroke:"#8a5a28", sw:3},
+  {k:"ellipse", cx:156, cy:250, rx:33, ry:11, fill:"#8a5a28", solid:true}, {k:"ellipse", cx:242, cy:250, rx:33, ry:11, fill:"#8a5a28", solid:true},
+  {k:"ellipse", cx:200, cy:170, rx:65, ry:76, fill:"url(#kangarooG)", solid:true, stroke:"#8a5a28", sw:3},
+  {k:"ellipse", cx:204, cy:188, rx:42, ry:50, fill:"#f3d9b8", opacity:0.95},
+  {k:"path", d:"M170 198 q34 22 68 2", stroke:"#8a5a28", sw:4.5},
+  {k:"ellipse", cx:204, cy:206, rx:26, ry:20, fill:"url(#kangarooG)", solid:true, stroke:"#8a5a28", sw:2.5},
+  {k:"circle", cx:204, cy:182, r:15, fill:"url(#kangarooG)", solid:true, stroke:"#8a5a28", sw:2},
+  {k:"polygon", pts:[[196,172],[192,156],[203,166]], fill:"url(#kangarooG)", stroke:"#8a5a28", sw:1.8},
+  {k:"polygon", pts:[[212,172],[217,156],[220,168]], fill:"url(#kangarooG)", stroke:"#8a5a28", sw:1.8},
+  {k:"circle", cx:198, cy:180, r:2.8, fill:"#263238"}, {k:"circle", cx:210, cy:180, r:2.8, fill:"#263238"},
+  {k:"ellipse", cx:204, cy:190, rx:6, ry:4.4, fill:"#8a5a28"},
+  {k:"path", d:"M248 132 q22 8 20 32", stroke:"#a1662f", sw:11},
+  {k:"path", d:"M146 140 q-20 10 -16 30", stroke:"#a1662f", sw:11},
+  {k:"ellipse", cx:236, cy:50, rx:10, ry:26, fill:"url(#kangarooG)", solid:true, stroke:"#8a5a28", sw:2.5},
+  {k:"ellipse", cx:237, cy:52, rx:5, ry:16, fill:"#f3d9b8"},
+  {k:"ellipse", cx:264, cy:48, rx:10, ry:26, fill:"url(#kangarooG)", solid:true, stroke:"#8a5a28", sw:2.5},
+  {k:"ellipse", cx:265, cy:50, rx:5, ry:16, fill:"#f3d9b8"},
+  {k:"ellipse", cx:252, cy:92, rx:29, ry:22, fill:"url(#kangarooG)", solid:true, stroke:"#8a5a28", sw:3},
+  {k:"ellipse", cx:272, cy:100, rx:15, ry:11, fill:"#f3d9b8", solid:true},
+  {k:"circle", cx:277, cy:97, r:2.6, fill:"#5d3a1a"},
+  {k:"circle", cx:250, cy:87, r:5.4, fill:"#263238"}, {k:"circle", cx:251.9, cy:85.1, r:1.9, fill:"#ffffff"},
+  {k:"path", d:"M262 108 q8 5 14 2", stroke:"#5d3a1a", sw:2.6}
+]},
+{ id:"zebra", name:"シマウマ", emoji:"🦓", size:1.08, draw:[
+  {k:"ellipse", cx:195, cy:266, rx:150, ry:9, fill:"#000000", opacity:0.10},
+  {k:"path", d:"M88 132 q-26 44 -12 94", stroke:"#263238", sw:11},
+  {k:"rect", x:116, y:194, w:20, h:62, rx:9, fill:"url(#zebraG)", solid:true, stroke:"#90a4ae", sw:2.5},
+  {k:"rect", x:158, y:198, w:20, h:58, rx:9, fill:"url(#zebraG)", solid:true, stroke:"#90a4ae", sw:2.5},
+  {k:"rect", x:214, y:198, w:20, h:58, rx:9, fill:"url(#zebraG)", solid:true, stroke:"#90a4ae", sw:2.5},
+  {k:"rect", x:248, y:194, w:20, h:62, rx:9, fill:"url(#zebraG)", solid:true, stroke:"#90a4ae", sw:2.5},
+  {k:"path", d:"M116 224 h20 M158 228 h20 M214 228 h20 M248 222 h20", stroke:"#263238", sw:7},
+  {k:"rect", x:112, y:248, w:28, h:11, rx:5, fill:"#37474f"}, {k:"rect", x:244, y:248, w:28, h:11, rx:5, fill:"#37474f"},
+  {k:"ellipse", cx:182, cy:158, rx:98, ry:57, fill:"url(#zebraG)", solid:true, stroke:"#90a4ae", sw:3},
+  {k:"path", d:"M112 124 q10 32 2 68 M148 110 q12 42 4 92 M190 106 q10 46 2 98 M228 116 q8 30 2 62", stroke:"#263238", sw:11, opacity:0.85},
+  {k:"polygon", pts:[[236,138],[286,56],[322,72],[276,166]], fill:"url(#zebraG)", solid:true, stroke:"#90a4ae", sw:3},
+  {k:"path", d:"M258 112 L290 68 M246 130 L272 92", stroke:"#263238", sw:9, opacity:0.85},
+  {k:"path", d:"M248 118 L290 58", stroke:"#263238", sw:13},
+  {k:"path", d:"M248 118 L290 58", stroke:"#ffffff", sw:5.5},
+  {k:"path", d:"M254 104 L282 66", stroke:"#263238", sw:4},
+  {k:"polygon", pts:[[282,54],[278,28],[304,44]], fill:"url(#zebraG)", solid:true, stroke:"#90a4ae", sw:2.5},
+  {k:"polygon", pts:[[306,52],[314,28],[326,52]], fill:"url(#zebraG)", solid:true, stroke:"#90a4ae", sw:2.5},
+  {k:"ellipse", cx:314, cy:74, rx:36, ry:20, fill:"url(#zebraG)", solid:true, stroke:"#90a4ae", sw:3},
+  {k:"ellipse", cx:336, cy:82, rx:17, ry:13, fill:"#546e7a", solid:true},
+  {k:"circle", cx:340, cy:80, r:2.8, fill:"#263238"}, {k:"circle", cx:330, cy:84, r:2, fill:"#263238"},
+  {k:"circle", cx:304, cy:64, r:6, fill:"#263238"}, {k:"circle", cx:306.2, cy:61.8, r:2, fill:"#ffffff"},
+  {k:"path", d:"M324 92 q9 5 16 1", stroke:"#263238", sw:2.6}
+]},
+{ id:"croc", name:"ワニ", emoji:"🐊", size:1.04, draw:[
+  {k:"ellipse", cx:195, cy:248, rx:158, ry:8, fill:"#000000", opacity:0.10},
+  {k:"polygon", pts:[[68,194],[14,212],[18,228],[72,226]], fill:"url(#crocG)", solid:true, stroke:"#1b5e20", sw:3},
+  {k:"polygon", pts:[[40,202],[32,188],[50,194]], fill:"#1b5e20"}, {k:"polygon", pts:[[58,196],[52,182],[68,190]], fill:"#1b5e20"},
+  {k:"rect", x:94, y:214, w:18, h:26, rx:7, fill:"#2e7d32", solid:true, stroke:"#1b5e20", sw:2.5},
+  {k:"rect", x:150, y:218, w:18, h:24, rx:7, fill:"#2e7d32", solid:true, stroke:"#1b5e20", sw:2.5},
+  {k:"rect", x:238, y:218, w:18, h:24, rx:7, fill:"#2e7d32", solid:true, stroke:"#1b5e20", sw:2.5},
+  {k:"rect", x:282, y:214, w:18, h:26, rx:7, fill:"#2e7d32", solid:true, stroke:"#1b5e20", sw:2.5},
+  {k:"polygon", pts:[[100,240],[106,248],[112,240]], fill:"#ffffff"}, {k:"polygon", pts:[[286,240],[292,248],[298,240]], fill:"#ffffff"},
+  {k:"ellipse", cx:190, cy:202, rx:134, ry:37, fill:"url(#crocG)", solid:true, stroke:"#1b5e20", sw:3},
+  {k:"ellipse", cx:190, cy:220, rx:112, ry:17, fill:"#c5e1a5", opacity:0.8},
+  {k:"path", d:"M92 196 q50 -10 196 -2 M96 214 q94 10 188 0", stroke:"#1b5e20", sw:2.5, opacity:0.4},
+  {k:"polygon", pts:[[102,178],[112,158],[124,178]], fill:"#2e7d32", stroke:"#1b5e20", sw:2},
+  {k:"polygon", pts:[[138,172],[150,150],[162,172]], fill:"#2e7d32", stroke:"#1b5e20", sw:2},
+  {k:"polygon", pts:[[176,170],[188,148],[200,170]], fill:"#2e7d32", stroke:"#1b5e20", sw:2},
+  {k:"polygon", pts:[[214,172],[226,152],[238,172]], fill:"#2e7d32", stroke:"#1b5e20", sw:2},
+  {k:"polygon", pts:[[248,178],[258,160],[268,178]], fill:"#2e7d32", stroke:"#1b5e20", sw:2},
+  {k:"rect", x:290, y:186, w:80, h:36, rx:14, fill:"url(#crocG)", solid:true, stroke:"#1b5e20", sw:3},
+  {k:"path", d:"M294 208 h72", stroke:"#1b5e20", sw:3.5},
+  {k:"polygon", pts:[[302,210],[309,210],[305,221]], fill:"#ffffff", stroke:"#cfd8dc", sw:1},
+  {k:"polygon", pts:[[320,210],[327,210],[323,221]], fill:"#ffffff", stroke:"#cfd8dc", sw:1},
+  {k:"polygon", pts:[[338,210],[345,210],[341,221]], fill:"#ffffff", stroke:"#cfd8dc", sw:1},
+  {k:"polygon", pts:[[356,210],[363,210],[359,221]], fill:"#ffffff", stroke:"#cfd8dc", sw:1},
+  {k:"polygon", pts:[[313,208],[320,208],[316,199]], fill:"#ffffff", stroke:"#cfd8dc", sw:1},
+  {k:"polygon", pts:[[331,208],[338,208],[334,199]], fill:"#ffffff", stroke:"#cfd8dc", sw:1},
+  {k:"polygon", pts:[[349,208],[356,208],[352,199]], fill:"#ffffff", stroke:"#cfd8dc", sw:1},
+  {k:"circle", cx:304, cy:184, r:11, fill:"url(#crocG)", solid:true, stroke:"#1b5e20", sw:2.5},
+  {k:"circle", cx:332, cy:184, r:11, fill:"url(#crocG)", solid:true, stroke:"#1b5e20", sw:2.5},
+  {k:"circle", cx:304, cy:183, r:5, fill:"#ffd54f"}, {k:"ellipse", cx:304, cy:183, rx:2, ry:4.2, fill:"#263238"}, {k:"circle", cx:305.5, cy:180.5, r:1.3, fill:"#ffffff"},
+  {k:"circle", cx:332, cy:183, r:5, fill:"#ffd54f"}, {k:"ellipse", cx:332, cy:183, rx:2, ry:4.2, fill:"#263238"}, {k:"circle", cx:333.5, cy:180.5, r:1.3, fill:"#ffffff"},
+  {k:"circle", cx:358, cy:196, r:2.6, fill:"#1b5e20"}, {k:"circle", cx:347, cy:194, r:2.6, fill:"#1b5e20"}
+]},
+{ id:"turtle", name:"カメ", emoji:"🐢", size:0.99, draw:[
+  {k:"ellipse", cx:195, cy:252, rx:118, ry:8, fill:"#000000", opacity:0.10},
+  {k:"ellipse", cx:116, cy:234, rx:26, ry:12, fill:"#7cb342", solid:true, stroke:"#558b2f", sw:2.5},
+  {k:"ellipse", cx:240, cy:236, rx:26, ry:12, fill:"#7cb342", solid:true, stroke:"#558b2f", sw:2.5},
+  {k:"circle", cx:108, cy:230, r:2.2, fill:"#558b2f"}, {k:"circle", cx:122, cy:236, r:2.2, fill:"#558b2f"}, {k:"circle", cx:248, cy:232, r:2.2, fill:"#558b2f"},
+  {k:"polygon", pts:[[94,210],[97,192],[108,176],[124,162],[144,152],[168,146],[192,144],[216,146],[240,152],[258,162],[274,176],[283,192],[286,210]], fill:"url(#turtleG)", solid:true, stroke:"#33691e", sw:3.5},
+  {k:"polygon", pts:[[168,154],[212,154],[226,178],[212,202],[168,202],[154,178]], fill:"#8bc34a", stroke:"#33691e", sw:3},
+  {k:"polygon", pts:[[124,166],[154,156],[154,178],[128,190]], fill:"#7cb342", stroke:"#33691e", sw:2.5, opacity:0.85},
+  {k:"polygon", pts:[[256,166],[226,156],[226,178],[252,190]], fill:"#7cb342", stroke:"#33691e", sw:2.5, opacity:0.85},
+  {k:"polygon", pts:[[154,202],[168,214],[212,214],[226,202]], fill:"#7cb342", stroke:"#33691e", sw:2.5, opacity:0.85},
+  {k:"polygon", pts:[[154,156],[168,144],[212,144],[226,156]], fill:"#7cb342", stroke:"#33691e", sw:2.5, opacity:0.85},
+  {k:"ellipse", cx:190, cy:168, rx:16, ry:10, fill:"#ffffff", opacity:0.30},
+  {k:"rect", x:86, y:204, w:208, h:14, rx:7, fill:"#558b2f", solid:true, stroke:"#33691e", sw:2.5},
+  {k:"rect", x:256, y:184, w:28, h:22, rx:10, fill:"#aed581", solid:true, stroke:"#7cb342", sw:2.5},
+  {k:"circle", cx:300, cy:180, r:23, fill:"#aed581", solid:true, stroke:"#7cb342", sw:3},
+  {k:"circle", cx:306, cy:176, r:5.4, fill:"#263238"}, {k:"circle", cx:307.9, cy:173.9, r:1.9, fill:"#ffffff"},
+  {k:"path", d:"M296 192 q8 7 16 2", stroke:"#33691e", sw:2.8},
+  {k:"circle", cx:288, cy:188, r:6, fill:"#c5e1a5", opacity:0.9},
+  {k:"circle", cx:312, cy:166, r:2.2, fill:"#7cb342", opacity:0.7},
+  {k:"polygon", pts:[[90,208],[70,218],[92,226]], fill:"#7cb342", solid:true, stroke:"#558b2f", sw:2}
+]}
+
+];
+function makeEl(spec){
+  const tag = {ellipse:"ellipse", circle:"circle", rect:"rect", polygon:"polygon", path:"path"}[spec.k];
+  const el = document.createElementNS(SVGNS, tag);
+  if(spec.k==="ellipse"||spec.k==="circle"){ el.setAttribute("cx",spec.cx); el.setAttribute("cy",spec.cy); }
+  if(spec.k==="ellipse"){ el.setAttribute("rx",spec.rx); el.setAttribute("ry",spec.ry); }
+  if(spec.k==="circle") el.setAttribute("r",spec.r);
+  if(spec.k==="rect"){ el.setAttribute("x",spec.x); el.setAttribute("y",spec.y);
+    el.setAttribute("width",spec.w); el.setAttribute("height",spec.h);
+    if(spec.rx) el.setAttribute("rx",spec.rx); }
+  if(spec.k==="polygon") el.setAttribute("points", spec.pts.map(p=>p.join(",")).join(" "));
+  if(spec.k==="path"){ el.setAttribute("d",spec.d); el.setAttribute("fill","none");
+    el.setAttribute("stroke-linecap","round"); }
+  if(spec.stroke){ el.setAttribute("stroke",spec.stroke); el.setAttribute("stroke-width",spec.sw||3); }
+  if(spec.k!=="path") el.setAttribute("fill", spec.fill||"#000");
+  if(spec.opacity!==undefined) el.setAttribute("opacity",spec.opacity);
+  return el;
+}
+function inside(spec,x,y){
+  if(spec.k==="circle"){ const dx=x-spec.cx, dy=y-spec.cy; return dx*dx+dy*dy <= spec.r*spec.r; }
+  if(spec.k==="ellipse"){ const dx=(x-spec.cx)/spec.rx, dy=(y-spec.cy)/spec.ry; return dx*dx+dy*dy <= 1; }
+  if(spec.k==="rect") return x>=spec.x && x<=spec.x+spec.w && y>=spec.y && y<=spec.y+spec.h;
+  if(spec.k==="polygon"){ let c=false; const p=spec.pts;
+    for(let i=0,j=p.length-1;i<p.length;j=i++){
+      if(((p[i][1]>y)!==(p[j][1]>y)) && (x < (p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])) c=!c;
+    } return c; }
+  return false;
+}
+
+/* ---------- グリッド状態 ---------- */
+const CELL = 16, COLS = 25, ROWS = 42;
+const MUD_FILLS = ["#795548","#6d4c41","#8d6e63","#5d4037","#4e342e","#a1887f"];
+/* カテゴリ: 前半20種=のりもの / 後半20種=どうぶつ */
+const CATS = [
+  { id:"vehicle", name:"のりもの", emoji:"🚗", from:0, to:19 },
+  { id:"animal", name:"どうぶつ", emoji:"🐾", from:20, to:39 }
+];
+function catOf(idx){ return idx <= CATS[0].to ? CATS[0] : CATS[1]; }
+let cells = [], targetIdx = 0, phase = "foam";
+let sceneH = 560, TARGET_DY = 110, HOSE_FLOOR = 542;
+let foamPct = 0, cleanPct = 0, runSeq = 0;
+let curScale = 1;
+
+let cellMap = new Map();
+function buildTarget(idx, showIntro){
+  targetIdx = idx; runSeq++;
+  setPhase("foam");
+  bodyG.innerHTML = "";
+  parts.length = 0;
+  /* 対象ごとの相対サイズ（実物感の大小）: 足元をピボットに拡縮 */
+  curScale = TARGETS[idx].size || 1;
+  const pivotY = TARGET_DY + 248;
+  $("targetScale").setAttribute("transform",
+    `translate(200 ${pivotY}) scale(${curScale}) translate(-200 ${-pivotY})`);
+  syncCatButtons();
+  bodyG.setAttribute("transform", `translate(0 ${TARGET_DY})`);
+  TARGETS[idx].draw.forEach(s => bodyG.appendChild(makeEl(s)));
+  buildNightFx();
+  applyNightGlass();
+  const solids = TARGETS[idx].draw.filter(s=>s.solid);
+  const rand = rng(1234 + idx*777);
+  cells = [];
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const cx = c*CELL + CELL/2, cy = r*CELL + CELL/2;
+    if(!solids.some(s=>inside(s,cx,cy - TARGET_DY))) continue;
+    /* 描画は targetScale で拡縮される。セルも同じ拡縮で描かれるため登録は一致し、
+       噴射判定には拡縮後の表示位置 (rx, ry) を使う */
+    const cell = { cx, cy, gc: c, gr: r,
+      rx: 200 + (cx - 200)*curScale, ry: pivotY + (cy - pivotY)*curScale,
+      mud: (rand()<0.12 ? 0.5+rand()*0.2 : 0.72+rand()*0.28), foam: 0 };
+    /* 泥レイヤー（質感: 大小の泥はね＋斑点）— canvas描画用データとして保持 */
+    cell.mudBlobs = [];
+    for(let i=0;i<3;i++){
+      cell.mudBlobs.push({ dx:(rand()-0.5)*9, dy:(rand()-0.5)*9,
+        r: i===0 ? 9.5 : 5.5+rand()*3.5,
+        fill: MUD_FILLS[Math.floor(rand()*MUD_FILLS.length)] });
+    }
+    cell.specks = [
+      { dx:(rand()-0.5)*10, dy:(rand()-0.5)*10, r:1.4+rand()*1.4, fill:"#3e2723", op:0.55 },
+      { dx:(rand()-0.5)*12, dy:(rand()-0.5)*12, r:1+rand(), fill:"#d7ccc8", op:0.5 }
+    ];
+    /* 泡レイヤー（つやのある泡クラスター）— canvas描画用データとして保持 */
+    cell.pulseDur = 0.65 + rand()*0.8;
+    cell.pulseOff = rand()*6.28;
+    const partsDef = [
+      {dx:1, dy:3, r:12.5, fill:"#7fb2d9", op:0.20},
+      {dx:0, dy:0, r:14.2, fill:"#ffffff", stroke:"rgba(110,165,220,.40)"},
+      {dx:-8.5, dy:-4.5, r:8.6, fill:"#ffffff"},
+      {dx:8.5, dy:-3.5, r:8.0, fill:"#ffffff"},
+      {dx:-4, dy:7.5, r:7.8, fill:"#ffffff"},
+      {dx:5.5, dy:7, r:7.2, fill:"#ffffff"},
+      {dx:0, dy:-8.5, r:7.4, fill:"#ffffff"},
+      {dx:11, dy:4.5, r:5.6, fill:"#ffffff", op:0.92},
+      {dx:-11.5, dy:3, r:5.2, fill:"#ffffff", op:0.92},
+      {dx:3.5, dy:2.5, r:5.8, fill:"#fdeef7", op:0.55},
+      {dx:-3.5, dy:-5, r:3.4, fill:"#ffffff", op:0.95}
+    ];
+    cell.foamParts = partsDef.map(p=>({ dx: p.dx + (rand()-0.5)*3, dy: p.dy + (rand()-0.5)*3,
+      baseR: p.r * (0.85 + rand()*0.35), fill: p.fill, stroke: p.stroke, op: p.op }));
+    cell.foamBaseRSum = cell.foamParts.reduce((a,p)=>a+p.baseR, 0);
+    /* プクプク生まれてはじける小さい泡（ブクブク感） */
+    cell.pops = [];
+    for(let i=0;i<2;i++){
+      cell.pops.push({ dx:(rand()-0.5)*17, dy:(rand()-0.5)*17, r:2 + rand()*2.2,
+        dur: 1.1 + rand()*1.6, off: rand()*2.4 });
+    }
+    cells.push(cell);
+  }
+  cellMap = new Map();
+  for(const cell of cells) cellMap.set(cell.gc + "," + cell.gr, cell);
+  resetGun("foam");
+  $("nextBtn").classList.add("hidden"); $("chooseBtn").classList.add("hidden");
+  $("clearName").classList.remove("show");
+  targetAll.classList.remove("bounce");
+  $("fxLayer").innerHTML = "";
+  hideBig();
+  $("msg").textContent = "ホースをもって泡をかけてね";
+  if(showIntro) showBig("ホースをもって<br>泡をかけてね", "#0277bd", 2500);
+  syncState();
+}
+function setPhase(p){ phase = p; if(window.WG) WG.phase = p; }
+
+/* ---------- 昼／夜（太陽タップで切替） ---------- */
+let night = false;
+function mkCircle(cx, cy, r, fill, op){
+  const c = document.createElementNS(SVGNS, "circle");
+  c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", r);
+  c.setAttribute("fill", fill);
+  if(op !== undefined) c.setAttribute("opacity", op);
+  return c;
+}
+/* ヘッドライト（lightG）を持たない乗り物のランプ位置（描画座標・車体前方） */
+const FALLBACK_LAMPS = {
+  fire:{x:334,y:190,r:7}, shovel:{x:244,y:146,r:6}, plane:{x:330,y:140,r:5},
+  bulldozer:{x:256,y:156,r:6}, forklift:{x:226,y:162,r:6}, heli:{x:274,y:170,r:6}
+};
+/* 夜の演出を bodyG 内に対象ごとに作る（乗り物=ライトアップ / 動物=目が光る） */
+function buildNightFx(){
+  const fx = document.createElementNS(SVGNS, "g");
+  fx.setAttribute("id", "nightFx");
+  fx.style.display = night ? "" : "none";
+  const kids = Array.from(bodyG.children);
+  if(catOf(targetIdx).id === "vehicle"){
+    const lamps = kids.filter(el => { const f = el.getAttribute("fill"); return f === "url(#lightG)" || f === "#fff9c4"; });
+    let main = null;
+    for(const el of lamps){
+      const cx = +el.getAttribute("cx"), cy = +el.getAttribute("cy"), r = +el.getAttribute("r") || 7;
+      fx.appendChild(mkCircle(cx, cy, r * 3.4, "url(#glowG)", .9));
+      if(el.getAttribute("fill") === "url(#lightG)" && !main) main = { x:cx, y:cy, r };
+    }
+    if(!main && FALLBACK_LAMPS[TARGETS[targetIdx].id]){
+      main = FALLBACK_LAMPS[TARGETS[targetIdx].id];
+      const lampEl = mkCircle(main.x, main.y, main.r, "url(#lightG)");
+      lampEl.setAttribute("stroke", "#f9a825"); lampEl.setAttribute("stroke-width", "2.5");
+      fx.appendChild(lampEl);
+      fx.appendChild(mkCircle(main.x, main.y, main.r * 3.4, "url(#glowG)", .9));
+    }
+    if(main){
+      const beam = document.createElementNS(SVGNS, "polygon");
+      const x0 = main.x + main.r * .3, y = main.y;
+      beam.setAttribute("points",
+        `${x0},${y - main.r * .5} 398,${y - 16 - main.r * 1.7} 398,${y + 20 + main.r * 1.9} ${x0},${y + main.r * .55}`);
+      beam.setAttribute("fill", "url(#beamG)");
+      fx.insertBefore(beam, fx.firstChild);
+    }
+  } else {
+    const circs = kids.filter(el => el.tagName === "circle");
+    for(const el of circs){
+      if(el.getAttribute("fill") !== "#263238") continue;
+      const cx = +el.getAttribute("cx"), cy = +el.getAttribute("cy"), r = +el.getAttribute("r");
+      if(!(r >= 2 && r <= 9)) continue;
+      /* 目 = 近くに白いハイライトのある濃色の丸だけを対象にする（鼻などは除外） */
+      const hasHi = circs.some(o => o !== el && o.getAttribute("fill") === "#ffffff" &&
+        (+o.getAttribute("r")) <= 3.2 &&
+        Math.hypot(+o.getAttribute("cx") - cx, +o.getAttribute("cy") - cy) < r + 3);
+      if(!hasHi) continue;
+      fx.appendChild(mkCircle(cx, cy, r * 3.1, "url(#eyeGlowG)", .85));
+      fx.appendChild(mkCircle(cx, cy, Math.max(1.7, r * .6), "#fffde7", .95));
+    }
+  }
+  bodyG.appendChild(fx);
+}
+/* 夜は窓ガラスを明かりの灯った色に差し替える */
+function applyNightGlass(){
+  for(const el of bodyG.children){
+    const f = el.getAttribute("fill");
+    if(f === "url(#glassG)" && night) el.setAttribute("fill", "url(#glassNightG)");
+    else if(f === "url(#glassNightG)" && !night) el.setAttribute("fill", "url(#glassG)");
+  }
+}
+function setNight(on){
+  night = !!on;
+  const skyDay = ["#4db2f0","#8fd0fa","#dff4ff"], skyNight = ["#31438c","#5671b8","#a8c2e8"];
+  document.querySelectorAll("#skyG stop").forEach((s,i)=> s.setAttribute("stop-color", night ? skyNight[i] : skyDay[i]));
+  const grDay = ["#b9e6a2","#7cc47f"], grNight = ["#4f8159","#33573f"];
+  document.querySelectorAll("#grassG stop").forEach((s,i)=> s.setAttribute("stop-color", night ? grNight[i] : grDay[i]));
+  $("sunHalo").style.display = night ? "none" : "";
+  $("sunCore").style.display = night ? "none" : "";
+  $("moonG").style.display = night ? "" : "none";
+  $("starsG").style.display = night ? "" : "none";
+  $("cloudsG").setAttribute("opacity", night ? ".38" : ".94");
+  const fx = $("nightFx"); if(fx) fx.style.display = night ? "" : "none";
+  applyNightGlass();
+  if(window.WG) WG.night = night;
+}
+function flipNight(){
+  Snd.init(); Snd.pop(0.07, night ? 560 : 400);
+  setNight(!night);
+}
+/* 「全部」を数えるための被覆/清潔の定義:
+   泡が付いた = foam >= COVER_MIN（見た目にもほぼ満タンになる量）
+   きれい = 泡も汚れもほぼゼロ (foam <= CLEAN_MAX かつ mud <= CLEAN_MAX) */
+const COVER_MIN = 0.6, CLEAN_MAX = 0.05;
+let coveredCount = 0, cleanCount = 0;
+function syncState(){
+  const total = cells.length || 1;
+  coveredCount = 0; cleanCount = 0;
+  for(const c of cells){
+    if(c.foam >= COVER_MIN) coveredCount++;
+    if(c.foam <= CLEAN_MAX && c.mud <= CLEAN_MAX) cleanCount++;
+  }
+  foamPct = Math.round(coveredCount / total * 100);
+  cleanPct = Math.round(cleanCount / total * 100);
+  const fill = $("meterFill"), star = $("meterStar");
+  if(phase==="foam" || phase==="celebrate"){ fill.style.width = foamPct+"%"; fill.classList.remove("clean");
+    $("meterEmoji").textContent = "🫧"; star.classList.toggle("on", coveredCount>=cells.length && cells.length>0); }
+  else { fill.style.width = cleanPct+"%"; fill.classList.add("clean");
+    $("meterEmoji").textContent = "✨"; star.classList.toggle("on", cleanCount>=cells.length && cells.length>0); }
+  WG.phase = phase; WG.foamPct = foamPct; WG.cleanPct = cleanPct; WG.target = targetIdx;
+}
+
+/* ---------- 大きな説明文字 ---------- */
+let bigTimer = null;
+function showBig(html, color, dur){
+  const el = $("phaseBig");
+  el.innerHTML = html; el.style.color = color;
+  el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
+  clearTimeout(bigTimer);
+  if(dur) bigTimer = setTimeout(()=> el.classList.remove("show"), dur);
+}
+function hideBig(){ clearTimeout(bigTimer); $("phaseBig").classList.remove("show"); }
+
+/* ---------- エフェクト（星・キラキラ） ---------- */
+function starBurst(){
+  const layer = $("fxLayer"); layer.innerHTML = "";
+  for(let i=0;i<26;i++){
+    const s = document.createElement("div");
+    s.className = "fallingStar"; s.textContent = "⭐";
+    s.style.left = (3 + Math.random()*92) + "%";
+    s.style.fontSize = (18 + Math.random()*18) + "px";
+    s.style.animationDelay = (Math.random()*0.5) + "s";
+    layer.appendChild(s);
+  }
+  setTimeout(()=>{ layer.innerHTML=""; }, 2800);
+}
+function sparkleBurst(n){
+  const layer = $("fxLayer");
+  const cols = ["#ffd54f","#ff8a65","#81d4fa","#a5d6a7","#f48fb1"];
+  for(let i=0;i<n;i++){
+    const s = document.createElement("div");
+    s.className = "sparkle"; s.textContent = Math.random()<0.6 ? "✦" : "⭐";
+    s.style.left = (18 + Math.random()*64) + "%";
+    s.style.top = (22 + Math.random()*40) + "%";
+    s.style.fontSize = (15 + Math.random()*17) + "px";
+    s.style.color = cols[Math.floor(Math.random()*cols.length)];
+    layer.appendChild(s);
+    const dx = (Math.random()-0.5)*170, dy = (Math.random()-0.5)*130 - 20;
+    const anim = s.animate([
+      { transform:"translate(0,0) scale(.4) rotate(0deg)", opacity:1 },
+      { transform:`translate(${dx}px,${dy}px) scale(1.25) rotate(${140+Math.random()*140}deg)`, opacity:0 }
+    ], { duration: 850 + Math.random()*550, easing:"cubic-bezier(.2,.7,.3,1)" });
+    anim.onfinish = ()=> s.remove();
+  }
+}
+
+/* ---------- 洗浄ガン ---------- */
+const GUN_SCALE = 1.35;
+/* 定位置はシーン右下（sceneH連動）。本体は対象の足元ラインより下に収まり、
+   タンクだけが少し覗く位置にして、対象との重なりを最小にする */
+function standPos(){ return { x:310, y: sceneH - 158 }; }
+const MUZZLE_LOCAL = { x:-40.2, y:50.5 }, GRIP_LOCAL = { x:50, y:45 };
+const JET_DIR0 = { x:-0.691, y:0.723 };
+/* 構え（関の指示）: 掴んだ時はタンク（ボトル）の中心が指の位置に来る。
+   本体はボトルから上に伸び、ノズルは上端で上を向いたまま。
+   泡・水はノズル先端の位置につく（指の場所そのものではない）。
+   プレイヤーはボトルを動かして、先端を洗いたい場所へ持っていく感覚になる。
+   HOLD_ANGLE は「タンク中心→ノズル先端」の軸が真上を向くガンの回転角で、
+   この姿勢では先端はボトルの真上 TIP_UP_DIST の位置に来る。反転はしない */
+const TANK_LOCAL = { x:10, y:-39 };   /* タンク（ボトル）の中心 */
+const AXIS_DEG = Math.atan2(MUZZLE_LOCAL.y - TANK_LOCAL.y, MUZZLE_LOCAL.x - TANK_LOCAL.x) * 180/Math.PI;
+const HOLD_ANGLE = ((-90 - AXIS_DEG) % 360 + 360) % 360;
+const TIP_UP_DIST = Math.hypot(MUZZLE_LOCAL.x - TANK_LOCAL.x, MUZZLE_LOCAL.y - TANK_LOCAL.y) * GUN_SCALE;
+const TILT_MAX = 10;   /* 移動方向への傾きの上限（度）。なめらかに少しだけ傾く */
+/* ローカル座標の点が、角度 angDeg の姿勢で原点からどれだけずれるか */
+function rotOff(lx, ly, angDeg){
+  const r = angDeg * Math.PI/180, c = Math.cos(r), s = Math.sin(r);
+  return { x:(lx*c - ly*s)*GUN_SCALE, y:(lx*s + ly*c)*GUN_SCALE };
+}
+const gun = { x:310, y:402, angle:HOLD_ANGLE, opacity:1, state:"stand", mode:"foam" };
+let gunTween = null;
+let gunAimTarget = HOLD_ANGLE;
+let gunTilt = 0, gunPrevX = 310;
+function normDeg(a){ a = a % 360; if(a > 180) a -= 360; if(a < -180) a += 360; return a; }
+function angleLerp(a, b, k){ return a + normDeg(b - a) * k; }
+/* ガンのローカル座標 → シーン座標 */
+function localXY(lx, ly){
+  const rad = gun.angle * Math.PI/180, c = Math.cos(rad), s = Math.sin(rad);
+  const sx = lx * GUN_SCALE, sy = ly * GUN_SCALE;
+  return { x: gun.x + sx*c - sy*s, y: gun.y + sx*s + sy*c };
+}
+function nozzlePos(){ return localXY(MUZZLE_LOCAL.x, MUZZLE_LOCAL.y); }
+function gripPos(){ return localXY(GRIP_LOCAL.x, GRIP_LOCAL.y); }
+function tankPos(){ return localXY(TANK_LOCAL.x, TANK_LOCAL.y); }
+/* バレルの向き（シーン座標の単位ベクトル） */
+function jetDir(){
+  const rad = gun.angle * Math.PI/180, c = Math.cos(rad), s = Math.sin(rad);
+  const x = JET_DIR0.x*c - JET_DIR0.y*s, y = JET_DIR0.x*s + JET_DIR0.y*c, l = Math.hypot(x, y) || 1;
+  return [x/l, y/l];
+}
+function renderGun(){
+  gunG.setAttribute("transform", `translate(${gun.x.toFixed(1)},${gun.y.toFixed(1)}) rotate(${gun.angle.toFixed(1)}) scale(${GUN_SCALE} ${GUN_SCALE})`);
+  gunG.setAttribute("opacity", gun.opacity.toFixed(2));
+  const sh = $("gunShadow");
+  sh.style.display = gun.state==="stand" ? "" : "none";
+  if(gun.state==="stand"){
+    /* 影はガンの回転に引きずられず、定位置の真下の床の上に落とす
+       （ローカル座標を回転の逆変換で求めて cx/cy に入れる） */
+    const fy = (HOSE_FLOOR + 2 - gun.y)/GUN_SCALE, th = gun.angle * Math.PI/180;
+    sh.setAttribute("cx", (fy*Math.sin(th)).toFixed(1));
+    sh.setAttribute("cy", (fy*Math.cos(th)).toFixed(1));
+  }
+}
+function setGunMode(mode){
+  gun.mode = mode;
+  $("gunBody").setAttribute("fill", mode==="foam" ? "url(#gunBodyFoamT)" : "url(#gunBodyWaterT)");
+  const liq = $("tankLiquid");
+  if(mode==="foam"){ liq.setAttribute("fill","#ffffff"); liq.setAttribute("y","-38"); liq.setAttribute("height","14"); }
+  else { liq.setAttribute("fill","#29b6f6"); liq.setAttribute("y","-50"); liq.setAttribute("height","26"); }
+  $("tankBubbles").style.display = mode==="foam" ? "" : "none";
+  $("iconFoam").style.display = mode==="foam" ? "" : "none";
+  $("iconWater").style.display = mode==="water" ? "" : "none";
+  $("hoseMain").setAttribute("stroke", mode==="foam" ? "#29b6f6" : "#1565c0");
+}
+function tweenGun(to, dur, onDone){
+  gunTween = { t:0, dur, from:{ x:gun.x, y:gun.y, angle:gun.angle, opacity:gun.opacity }, to, onDone };
+}
+function resetGun(mode){
+  gunTween = null;
+  const s = standPos();
+  gun.x = s.x; gun.y = s.y; gun.angle = HOLD_ANGLE; gun.opacity = 1; gun.state = "stand";
+  gunAimTarget = HOLD_ANGLE;
+  gunG.style.display = "";
+  setGunMode(mode);
+  initHose();
+  renderGun();
+}
+function gunLeave(){
+  if(gun.state==="gone") return;
+  gun.state = "busy"; Snd.whoosh(true);
+  tweenGun({ x:500, y:sceneH-150, angle:HOLD_ANGLE+24, opacity:0 }, 0.55, ()=>{ gun.state="gone"; gunG.style.display="none"; });
+}
+function gunEnter(){
+  gunG.style.display = "";
+  gun.x = 500; gun.y = sceneH - 150; gun.angle = HOLD_ANGLE+24; gun.opacity = 0; gun.state = "busy";
+  Snd.whoosh(false);
+  const s = standPos();
+  tweenGun({ x:s.x, y:s.y, angle:HOLD_ANGLE, opacity:1 }, 0.55, ()=>{ gun.state="stand"; });
+}
+function gunReturn(){
+  if(gun.state==="gone"){ gunEnter(); return; }
+  gun.state = "busy";
+  const s = standPos();
+  tweenGun({ x:s.x, y:s.y, angle:HOLD_ANGLE, opacity:1 }, 0.45, ()=>{ gun.state="stand"; });
+}
+
+/* ---------- ホース（Verletロープ） ---------- */
+const HOSE_N = 15, HOSE_REST = 480/(HOSE_N-1), HOSE_ANCHOR = { x:32, y:534 };
+const hose = { pts: [] };
+function initHose(){
+  const g = gripPos(); hose.pts = [];
+  for(let i=0;i<HOSE_N;i++){
+    const k = i/(HOSE_N-1);
+    const x = lerp(HOSE_ANCHOR.x, g.x, k), y = lerp(HOSE_ANCHOR.y, g.y, k) + Math.sin(k*Math.PI)*34;
+    hose.pts.push({ x, y, px:x, py:y });
+  }
+}
+function stepHose(dt){
+  const sub = 2, h = dt/sub, G = 2400;
+  for(let s=0;s<sub;s++){
+    for(let i=1;i<HOSE_N-1;i++){
+      const p = hose.pts[i];
+      const vx = (p.x-p.px)*0.985, vy = (p.y-p.py)*0.985;
+      p.px = p.x; p.py = p.y;
+      p.x += vx; p.y += vy + G*h*h;
+    }
+    const g = gripPos();
+    for(let it=0;it<5;it++){
+      hose.pts[0].x = HOSE_ANCHOR.x; hose.pts[0].y = HOSE_ANCHOR.y;
+      hose.pts[HOSE_N-1].x = g.x; hose.pts[HOSE_N-1].y = g.y;
+      for(let i=0;i<HOSE_N-1;i++){
+        const a = hose.pts[i], b = hose.pts[i+1];
+        let dx = b.x-a.x, dy = b.y-a.y;
+        let d = Math.hypot(dx,dy) || 0.0001;
+        const diff = (d-HOSE_REST)/d;
+        const aFixed = i===0, bFixed = i+1===HOSE_N-1;
+        if(!aFixed && !bFixed){ a.x += dx*diff*0.5; a.y += dy*diff*0.5; b.x -= dx*diff*0.5; b.y -= dy*diff*0.5; }
+        else if(aFixed && !bFixed){ b.x -= dx*diff; b.y -= dy*diff; }
+        else if(!aFixed && bFixed){ a.x += dx*diff; a.y += dy*diff; }
+      }
+    }
+    for(const p of hose.pts){ p.y = Math.min(p.y, HOSE_FLOOR); p.x = clamp(p.x, 4, 396); }
+    hose.pts[0].x = HOSE_ANCHOR.x; hose.pts[0].y = HOSE_ANCHOR.y;
+    hose.pts[HOSE_N-1].x = g.x; hose.pts[HOSE_N-1].y = g.y;
+  }
+}
+function drawHose(){
+  const pts = hose.pts;
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for(let i=1;i<pts.length-1;i++){
+    const mx = (pts[i].x+pts[i+1].x)/2, my = (pts[i].y+pts[i+1].y)/2;
+    d += ` Q ${pts[i].x.toFixed(1)} ${pts[i].y.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+  }
+  const last = pts[pts.length-1];
+  d += ` L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
+  $("hoseMain").setAttribute("d", d);
+  $("hoseHi").setAttribute("d", d);
+  const vis = gun.state==="gone" ? "none" : "";
+  $("hoseMain").style.display = vis; $("hoseHi").style.display = vis; $("faucetG").style.display = vis;
+}
+
+/* ---------- canvas統合描画（汚れ・泡・パーティクル） ----------
+   以前はセルごとに約18個のSVG円＋セル単位のCSSアニメーション（約390個）で
+   描いていたのを、1枚のcanvasへの一括描画に置き換えた（ノード数と再描画を削減）。
+   見た目のパラメータ（泡クラスターの形・脈動・小泡のポップ）は従来どおり。 */
+const TAU = Math.PI*2;
+function drawCanvas(now){
+  if(titleEl && !titleEl.classList.contains("hide")) return; /* タイトル表示中は裏を描かない */
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if(w < 10 || h < 10 || !cv.width) return;
+  const dpr = cv.width / w;
+  const sc = Math.min(w/400, h/sceneH);
+  const ctx = cvCtx;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(dpr*sc, 0, 0, dpr*sc, dpr*(w-400*sc)/2, dpr*(h-sceneH*sc)/2);
+  const t = now/1000, cs = curScale;
+  for(const cell of cells){
+    if(cell.mud > 0.02){
+      const ms = (0.45 + 0.55*cell.mud) * cs;
+      ctx.globalAlpha = cell.mud;
+      ctx.strokeStyle = "rgba(62,39,35,.25)"; ctx.lineWidth = 0.6*cs;
+      for(const b of cell.mudBlobs){
+        ctx.fillStyle = b.fill;
+        ctx.beginPath(); ctx.arc(cell.rx + b.dx*cs, cell.ry + b.dy*cs, b.r*ms, 0, TAU); ctx.fill(); ctx.stroke();
+      }
+      for(const sp of cell.specks){
+        ctx.globalAlpha = cell.mud * sp.op;
+        ctx.fillStyle = sp.fill;
+        ctx.beginPath(); ctx.arc(cell.rx + sp.dx*cs, cell.ry + sp.dy*cs, sp.r*cs, 0, TAU); ctx.fill();
+      }
+    }
+    if(cell.foam > 0.02){
+      /* 満タンではセルからはみ出すほど盛り上がる＋ブクブク脈動（旧CSSアニメーション相当） */
+      const fs = 0.35 + 1.18*cell.foam;
+      const pulse = 1.06 + 0.16*Math.sin(TAU * t/(2*cell.pulseDur) + cell.pulseOff);
+      const R = fs * pulse * cs, fa = Math.min(1, cell.foam*1.6);
+      for(const p of cell.foamParts){
+        ctx.globalAlpha = fa * (p.op!==undefined ? p.op : 1);
+        ctx.fillStyle = p.fill;
+        ctx.beginPath(); ctx.arc(cell.rx + p.dx*cs, cell.ry + p.dy*cs, Math.max(0.1, p.baseR*R), 0, TAU); ctx.fill();
+        if(p.stroke){ ctx.globalAlpha = fa; ctx.strokeStyle = p.stroke; ctx.lineWidth = 0.7*cs; ctx.stroke(); }
+      }
+      /* プクッと生まれてはじける小さい泡 */
+      if(cell.foam > 0.25){
+        for(const pb of cell.pops){
+          const k = ((t + pb.off) % pb.dur) / pb.dur;
+          if(k > 0.78) continue;
+          let s, a;
+          if(k < 0.35){ s = 0.15 + k/0.35; a = 0.95 * (k/0.35); }
+          else if(k < 0.55){ s = 1.15 - 0.15*((k-0.35)/0.2); a = 0.9; }
+          else { const u = (k-0.55)/0.23; s = 1 + 0.45*u; a = 0.9*(1-u); }
+          ctx.globalAlpha = a * fa;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(cell.rx + pb.dx*cs, cell.ry + pb.dy*cs, Math.max(0.1, pb.r*s*fs*cs), 0, TAU); ctx.fill();
+          ctx.strokeStyle = "rgba(110,165,220,.35)"; ctx.lineWidth = 0.6*cs; ctx.stroke();
+        }
+      }
+    }
+  }
+  /* パーティクル */
+  for(const P of parts){
+    if(P.kind==="jet"){
+      const fade = P.life > P.max-0.12 ? Math.max(0, 1-(P.life-(P.max-0.12))/0.12) : 1;
+      ctx.globalAlpha = 0.9*fade; ctx.fillStyle = "#4fc3f7";
+      ctx.beginPath(); ctx.arc(P.x, P.y, P.r, 0, TAU); ctx.fill();
+    } else if(P.kind==="foamJet"){
+      ctx.globalAlpha = Math.max(0, 0.95*(1-P.life/P.max)); ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(P.x, P.y, P.r0 + P.life*15, 0, TAU); ctx.fill();
+    } else if(P.kind==="drop"){
+      const fade = P.life > P.max-0.3 ? Math.max(0, 1-(P.life-(P.max-0.3))/0.3) : 1;
+      ctx.globalAlpha = 0.85*fade; ctx.fillStyle = P.fill;
+      ctx.beginPath(); ctx.arc(P.x, P.y, P.r, 0, TAU); ctx.fill();
+    } else if(P.kind==="flow"){
+      const fade = P.life > P.max-0.2 ? Math.max(0, 1-(P.life-(P.max-0.2))/0.2) : 1;
+      ctx.globalAlpha = 0.92*fade; ctx.fillStyle = P.fill;
+      ctx.beginPath(); ctx.ellipse(P.x, P.y, P.r, P.r*1.7, 0, 0, TAU); ctx.fill();
+    } else if(P.kind==="foamP"){
+      ctx.globalAlpha = Math.max(0, 0.9*(1-P.life/P.max)); ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(P.x, P.y, P.r, 0, TAU); ctx.fill();
+    } else if(P.kind==="mist"){
+      const k = P.life/P.max;
+      ctx.globalAlpha = Math.max(0, 0.5*(1-k)); ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(P.x, P.y, 4 + k*9, 0, TAU); ctx.fill();
+    } else { /* ring */
+      const k = P.life/P.max;
+      ctx.globalAlpha = Math.max(0, 0.7*(1-k)); ctx.strokeStyle = "#81d4fa"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(P.x, P.y, 4 + k*17, 0, TAU); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- フェーズ遷移 ---------- */
+function onFoamDone(){
+  const seq = runSeq;
+  setPhase("celebrate");
+  Snd.stopNoise("spray"); Snd.stopNoise("shower");
+  Snd.chime();
+  sparkleBurst(18);
+  showBig("バッチリ！！", "#fb8c00", 2300);
+  $("msg").textContent = "バッチリ！！";
+  gunLeave();
+  setTimeout(()=>{
+    if(seq!==runSeq) return;
+    setPhase("wash");
+    setGunMode("water");
+    $("msg").textContent = "ホースをもって水をかけてね";
+    showBig("ホースをもって<br>水をかけてね", "#0277bd", 2500);
+    gunEnter();
+    syncState();
+  }, 2450);
+}
+/* 名前カードの文字サイズ自動調整: 1行（絵文字＋名前＋だったね！）が
+   カード幅に必ず収まるよう、長い名前ほどフォントを小さくする */
+function fitClearName(){
+  const el = $("clearName");
+  let fs = 31;
+  el.style.fontSize = fs + "px";
+  /* scrollWidth/clientWidth はレイアウト値なので表示アニメーションの影響を受けない */
+  while(el.scrollWidth > el.clientWidth && fs > 13){
+    fs -= 1;
+    el.style.fontSize = fs + "px";
+  }
+}
+function onWashDone(){
+  setPhase("done");
+  Snd.stopNoise("spray"); Snd.stopNoise("shower");
+  Snd.success();
+  if(gun.state==="held") gunReturn();
+  targetAll.classList.remove("bounce"); void targetAll.getBoundingClientRect();
+  targetAll.classList.add("bounce");
+  showBig("きれいになったね！！", "#e65100", 3200);
+  $("msg").textContent = "きれいになったね！！";
+  /* 何を洗ったか、名前（ひらがな/カタカナ）を大きく見せる */
+  const T = TARGETS[targetIdx];
+  $("clearName").innerHTML = `<span class="cn-emoji">${T.emoji}</span><span class="cn-name">${T.name}</span> だったね！`;
+  fitClearName();
+  $("clearName").classList.add("show");
+  starBurst(); sparkleBurst(10);
+  markDone(TARGETS[targetIdx].id);
+  $("nextBtn").classList.remove("hidden");
+  $("chooseBtn").classList.remove("hidden");
+  syncState();
+}
+function goNext(){ buildTarget(nextTargetIndex(), true); }
+$("nextBtn").addEventListener("click", ()=>{ Snd.init(); Snd.pop(0.07, 420); goNext(); });
+$("chooseBtn").addEventListener("click", ()=>{ Snd.init(); Snd.pop(0.07, 420); showTitle(); });
+
+/* ---------- パーティクル ---------- */
+const parts = [];
+const spawnLog = [];
+let lastJet = null;
+function spawnJet(kind, tip, dir){
+  const cap = kind==="jet" ? 260 : 240;
+  if(parts.filter(p=>p.kind===kind).length > cap) return;
+  const sx = tip.x + (Math.random()-0.5)*3, sy = tip.y + (Math.random()-0.5)*3;
+  const px = -dir[1], py = dir[0], sp = (Math.random()-0.5)*64;
+  const P = { kind, x:sx, y:sy, life:0 };
+  if(kind==="jet"){
+    const v = 340 + Math.random()*140;
+    P.r = 2.2 + Math.random()*1.6;
+    P.vx = dir[0]*v + px*sp; P.vy = dir[1]*v + py*sp; P.max = 0.5;
+  } else {
+    const v = 235 + Math.random()*95;
+    P.r0 = 3.2 + Math.random()*2.4;
+    P.vx = dir[0]*v + px*sp; P.vy = dir[1]*v + py*sp; P.max = 0.46;
+  }
+  parts.push(P);
+  spawnLog.push([sx, sy]); if(spawnLog.length > 40) spawnLog.shift();
+}
+function spawnPart(kind, x, y, muddy){
+  const cap = kind==="drop" ? 170 : kind==="flow" ? 130 : 70;
+  if(parts.filter(p=>p.kind===kind).length > cap) return;
+  const P = { kind, x, y, life:0 };
+  if(kind==="flow"){ /* 流れ落ちる泡・汚れ水 */
+    P.r = 3 + Math.random()*3.6;
+    P.fill = muddy ? "#a1887f" : "#ffffff";
+    P.vx = (Math.random()-0.5)*22; P.vy = 130+Math.random()*110; P.max = 0.55;
+  } else if(kind==="drop"){
+    P.r = 2.2 + Math.random()*2.4;
+    P.fill = muddy ? "#8d6e63" : "#4fc3f7";
+    P.vx = (Math.random()-0.5)*36; P.vy = 60+Math.random()*80; P.max = 0.8;
+  } else if(kind==="foamP"){
+    P.r = 2.8 + Math.random()*3;
+    P.fill = "#ffffff";
+    P.vx = (Math.random()-0.5)*54; P.vy = 34+Math.random()*66; P.max = 0.34;
+  } else { /* mist */
+    P.r = 4; P.fill = "#ffffff";
+    P.vx = 0; P.vy = -6; P.max = 0.28;
+  }
+  parts.push(P);
+}
+function spawnRing(x, y){
+  if(parts.filter(p=>p.kind==="ring").length > 24) return;
+  parts.push({ kind:"ring", x, y, vx:0, vy:0, life:0, max:0.35 });
+}
+
+/* ---------- 効果の適用 ---------- */
+let lastVibe = 0;
+function applyFoam(x, y, s){
+  if(phase!=="foam") return;
+  const R = 68; let touched = [];   /* 着弾エリアはケチらず広めに（ノズル先端中心） */
+  for(const cell of cells){
+    const d = Math.hypot(cell.rx-x, cell.ry-y);
+    if(d > R) continue;
+    const fall = 1 - d/R, before = cell.foam;
+    cell.foam = clamp(cell.foam + s*(0.75+1.15*fall), 0, 1);
+    if(cell.foam !== before) touched.push(cell);
+  }
+  /* 泡の広がり: 満タンのセルから隣のセルへ泡が少しずつ回り込む。
+     端の1セルだけ残って進めなくなる事態を防ぐ */
+  for(const cell of touched){
+    if(cell.foam < 0.999) continue;
+    const nb = [cellMap.get((cell.gc+1)+","+cell.gr), cellMap.get((cell.gc-1)+","+cell.gr),
+                cellMap.get(cell.gc+","+(cell.gr+1)), cellMap.get(cell.gc+","+(cell.gr-1))];
+    for(const n of nb){
+      if(n && n.foam < 1) n.foam = clamp(n.foam + s*0.55, 0, 1);
+    }
+  }
+  if(touched.length){
+    if(Math.random()<0.75) Snd.pop(0.07);
+    const now = performance.now();
+    if(now - lastVibe > 350){ lastVibe = now; try{ navigator.vibrate && navigator.vibrate(10); }catch(e){} }
+  }
+  syncState();
+  /* バッチリは「全部のセルに泡が付いたら」だけ出す */
+  if(phase==="foam" && cells.length>0 && coveredCount>=cells.length) onFoamDone();
+}
+function applyShower(x, y, s){
+  if(phase!=="wash") return;
+  const R = 88; let touched = [], mudSum = 0, mudN = 0, washed = 0;
+  for(const cell of cells){
+    const d = Math.hypot(cell.rx-x, cell.ry-y);
+    if(d > R) continue;
+    const fall = 1 - d/R, bF = cell.foam, bM = cell.mud;
+    /* 一気に流す: 広い範囲で、泡は即座に溶け、汚れも泡ごと持っていく */
+    cell.foam = clamp(cell.foam - s*4.6*(0.5+0.5*fall), 0, 1);
+    const rate = cell.foam <= 0.05 ? 1.7 : 1.35;
+    cell.mud = clamp(cell.mud - s*2.9*(0.45+0.55*fall)*rate, 0, 1);
+    if(cell.foam!==bF || cell.mud!==bM){ touched.push(cell); mudSum += cell.mud; mudN++; washed += (bF-cell.foam) + (bM-cell.mud); }
+  }
+  if(touched.length){
+    const muddy = mudN && (mudSum/mudN) > 0.25;
+    for(let i=0;i<4;i++) spawnPart("drop", x+(Math.random()-0.5)*52, y+(Math.random()-0.5)*22, muddy && Math.random()<0.6);
+    /* 泡と汚れが水と一緒に下へ流れ落ちる表現 */
+    const nf = washed > 1.2 ? 3 : 2;
+    for(let i=0;i<nf;i++)
+      spawnPart("flow", x+(Math.random()-0.5)*54, y+(Math.random()-0.5)*16 + 6, muddy && Math.random()<0.5);
+    if(Math.random()<0.3) Snd.pop(0.02, 900+Math.random()*500);
+  }
+  syncState();
+  /* 完了は「泡も汚れも全部落ちたら」だけ出す */
+  if(phase==="wash" && cells.length>0 && cleanCount>=cells.length) onWashDone();
+}
+
+/* ---------- ポインタ操作（ガンをつかむ） ---------- */
+const pointer = { down:false, x:0, y:0 };
+function toVB(e){
+  const pt = sceneTop.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const m = sceneTop.getScreenCTM(); if(!m) return {x:0,y:0};
+  const p = pt.matrixTransform(m.inverse()); return { x:p.x, y:p.y };
+}
+sceneTop.addEventListener("pointerdown", e=>{
+  Snd.init();
+  const p = toVB(e);
+  if(Math.hypot(p.x - 46, p.y - 42) < 48){ flipNight(); e.preventDefault(); return; }
+  pointer.down = true; pointer.x = p.x; pointer.y = p.y;
+  try{ sceneTop.setPointerCapture(e.pointerId); }catch(err){}
+  if((phase==="foam" || phase==="wash") && gun.state==="stand"){
+    if(Math.hypot(p.x-gun.x, p.y-gun.y) < 118){
+      gun.state = "held";
+      Snd.pop(0.07, 320);
+      renderGun();
+    }
+  }
+  e.preventDefault();
+});
+sceneTop.addEventListener("pointermove", e=>{
+  if(!pointer.down) return;
+  const p = toVB(e); pointer.x = p.x; pointer.y = p.y;
+});
+function pointerEnd(){
+  pointer.down = false;
+  Snd.stopNoise("spray"); Snd.stopNoise("shower");
+  if(gun.state==="held") gunReturn();
+}
+sceneTop.addEventListener("pointerup", pointerEnd);
+sceneTop.addEventListener("pointercancel", pointerEnd);
+
+/* ---------- メインループ ---------- */
+let lastT = performance.now(), spraying = false;
+function frame(now){
+  const dt = Math.min(0.05, (now-lastT)/1000); lastT = now;
+  /* ガンのトゥイーン */
+  if(gunTween){
+    gunTween.t += dt;
+    const k0 = Math.min(1, gunTween.t/gunTween.dur), k = k0<.5 ? 2*k0*k0 : 1-Math.pow(-2*k0+2,2)/2;
+    gun.x = lerp(gunTween.from.x, gunTween.to.x, k);
+    gun.y = lerp(gunTween.from.y, gunTween.to.y, k);
+    gun.angle = lerp(gunTween.from.angle, gunTween.to.angle, k);
+    gun.opacity = lerp(gunTween.from.opacity, gunTween.to.opacity, k);
+    if(k0>=1){ const cb = gunTween.onDone; gunTween = null; cb && cb(); }
+  }
+  /* ガンの追随: タンク（ボトル）の中心が指に来る構え。
+     原点は「現在の角度でのタンクのずれ」を指の位置から引いて決めるので、
+     傾いてもボトルは指から離れない。ノズルは上を向いたまま、
+     移動方向へ少しだけなめらかに傾く（反転はしない） */
+  if(gun.state==="held"){
+    const bx = clamp(pointer.x, 12, 388), by = clamp(pointer.y, 10, sceneH - 4);
+    const off = rotOff(TANK_LOCAL.x, TANK_LOCAL.y, gun.angle);
+    const tx = bx - off.x, ty = by - off.y;
+    const kp = 1 - Math.exp(-dt*11);
+    gun.x += (tx - gun.x) * kp;
+    gun.y += (ty - gun.y) * kp;
+    /* 横移動の速さに応じて少しだけ傾ける。止まれば真っ直ぐに戻る */
+    const vx = dt > 0 ? (gun.x - gunPrevX)/dt : 0;
+    const tiltTo = clamp(vx * 0.018, -TILT_MAX, TILT_MAX);
+    gunTilt += (tiltTo - gunTilt) * (1 - Math.exp(-dt*7));
+    gunAimTarget = HOLD_ANGLE + gunTilt;
+    gun.angle = angleLerp(gun.angle, gunAimTarget, 1 - Math.exp(-dt*10));
+  } else if(gun.state==="stand"){
+    gunAimTarget = HOLD_ANGLE;
+    gun.angle = angleLerp(gun.angle, HOLD_ANGLE, Math.min(1, dt*8));
+  }
+  gunPrevX = gun.x;
+  renderGun();
+  stepHose(dt); drawHose();
+  /* 噴射 */
+  const wantSpray = gun.state==="held" && pointer.down && (phase==="foam" || phase==="wash");
+  if(wantSpray){
+    const tip = nozzlePos();
+    /* 着弾点はノズル先端の位置。ジェットは先端から少し上へ出て、
+       泡・水は先端の周りにつく（指＝ボトルの場所には直接つかない） */
+    const imp = { x: tip.x, y: tip.y };
+    const dir = jetDir();
+    lastJet = { tip:[tip.x, tip.y], dir, imp:[imp.x, imp.y] };
+    const sRate = 0.11 * Math.min(3, dt*60); /* 噴射の強さはフレームレート非依存に */
+    if(phase==="foam"){
+      Snd.startNoise("spray"); applyFoam(imp.x, imp.y, sRate);
+      for(let i=0;i<9;i++) spawnJet("foamJet", tip, lastJet.dir);
+      if(Math.random()<0.4) spawnPart("mist", imp.x+(Math.random()-0.5)*30, imp.y+(Math.random()-0.5)*16);
+    } else {
+      Snd.startNoise("shower"); applyShower(imp.x, imp.y, sRate);
+      for(let i=0;i<9;i++) spawnJet("jet", tip, lastJet.dir);
+      if(Math.random()<0.35) spawnRing(imp.x+(Math.random()-0.5)*26, imp.y+(Math.random()-0.5)*14);
+    }
+    spraying = true;
+  } else if(spraying){
+    Snd.stopNoise("spray"); Snd.stopNoise("shower"); spraying = false;
+  }
+  /* パーティクル更新（物理のみ。描画は drawCanvas がまとめて行う） */
+  for(let i=parts.length-1;i>=0;i--){ const P = parts[i];
+    P.life += dt;
+    if(P.kind==="flow"){
+      P.vy += 300*dt; P.x += P.vx*dt; P.y += P.vy*dt;
+      if(P.y > sceneH-12 || P.life > P.max) parts.splice(i,1);
+    } else if(P.kind==="drop"){
+      P.vy += 520*dt; P.x += P.vx*dt; P.y += P.vy*dt;
+      if(P.y > sceneH-14 || P.life > P.max) parts.splice(i,1);
+    } else if(P.kind==="jet"){
+      P.vy += 460*dt; P.x += P.vx*dt; P.y += P.vy*dt;
+      if(P.life > P.max || P.y > sceneH-10) parts.splice(i,1);
+    } else if(P.kind==="foamJet"){
+      const dr = Math.max(0, 1-2.6*dt); P.vx *= dr; P.vy = P.vy*dr + 90*dt;
+      P.x += P.vx*dt; P.y += P.vy*dt;
+      if(P.life > P.max) parts.splice(i,1);
+    } else if(P.kind==="foamP"){
+      P.x += P.vx*dt; P.y += P.vy*dt;
+      if(P.life > P.max) parts.splice(i,1);
+    } else { /* mist / ring */
+      if(P.life >= P.max) parts.splice(i,1);
+    }
+  }
+  drawCanvas(now);
+  requestAnimationFrame(frame);
+}
+
+/* 泡フェーズ中のブクブク環境音（泡が多いほど賑やかに） */
+setInterval(()=>{
+  if(phase!=="foam" || document.hidden) return;
+  if(foamPct>3 && Math.random()<0.7){ Snd.pop(0.045); if(Math.random()<0.4) setTimeout(()=>Snd.pop(0.032, 300+Math.random()*300), 70); }
+  else if(spraying && Math.random()<0.5) Snd.pop(0.03);
+}, 300);
+
+/* ---------- タイトル画面 ---------- */
+const titleEl = $("title-screen");
+const bubbleField = $("bubble-field");
+/* 選べるのはカテゴリだけ。どの対象が出るかはカテゴリ内でランダム */
+/* ---------- 洗い終わり記録（端末内保存・内部記録のみ、UIには出さない） ---------- */
+const DONE_KEY = "pikapika_osouji_done_v1";
+function loadDone(){ try{ return new Set(JSON.parse(localStorage.getItem(DONE_KEY) || "[]")); }catch(e){ return new Set(); } }
+function saveDone(set){ try{ localStorage.setItem(DONE_KEY, JSON.stringify(Array.from(set))); }catch(e){} }
+function markDone(id){ const s = loadDone(); if(!s.has(id)){ s.add(id); saveDone(s); } }
+function randomInCat(catId, except){
+  const cat = CATS.find(c=>c.id===catId) || CATS[0];
+  const n = cat.to - cat.from + 1;
+  let r = cat.from + Math.floor(Math.random()*n);
+  if(n > 1){ while(r===except) r = cat.from + Math.floor(Math.random()*n); }
+  return r;
+}
+function nextTargetIndex(){
+  /* 「つぎへ」は現在のカテゴリ内でランダム（直前と同じ対象は避ける） */
+  return randomInCat(catOf(targetIdx).id, targetIdx);
+}
+function randomTargetIndex(except){
+  let r = Math.floor(Math.random()*TARGETS.length);
+  if(TARGETS.length > 1){ while(r===except) r = Math.floor(Math.random()*TARGETS.length); }
+  return r;
+}
+/* ---------- ゲーム画面ヘッダーのカテゴリボタン（その場でランダム切替） ---------- */
+function syncCatButtons(){
+  const cur = catOf(targetIdx).id;
+  $("catVehicle").classList.toggle("on", cur==="vehicle");
+  $("catAnimal").classList.toggle("on", cur==="animal");
+}
+function switchCategory(catId){
+  /* ピッカーは開かず、そのカテゴリの別の対象へ即切り替える */
+  buildTarget(randomInCat(catId, targetIdx), true);
+}
+$("catVehicle").addEventListener("click", ()=>{ Snd.init(); Snd.pop(0.07, 460); switchCategory("vehicle"); });
+$("catAnimal").addEventListener("click", ()=>{ Snd.init(); Snd.pop(0.07, 460); switchCategory("animal"); });
+function showTitle(){
+  $("nextBtn").classList.add("hidden"); $("chooseBtn").classList.add("hidden");
+  titleEl.style.display = "";
+  requestAnimationFrame(()=> requestAnimationFrame(()=> titleEl.classList.remove("hide")));
+}
+function startFromTitle(idx){
+  if(!titleEl || titleEl.classList.contains("hide")) return;
+  titleEl.classList.add("hide");
+  setTimeout(()=>{ titleEl.style.display = "none"; }, 500);
+  buildTarget(idx, true);
+}
+function startCategory(catId){
+  startFromTitle(randomInCat(catId, -1));
+}
+function bindCatBubble(id, catId){
+  const btn = $(id);
+  if(!btn) return;
+  btn.addEventListener("click", ()=>{
+    if(btn.classList.contains("pop")) return;
+    Snd.init(); Snd.pop(0.09, 520);
+    btn.classList.add("pop");
+    setTimeout(()=>{ btn.classList.remove("pop"); startCategory(catId); }, 200);
+  });
+}
+bindCatBubble("catBubbleVehicle", "vehicle");
+bindCatBubble("catBubbleAnimal", "animal");
+/* 飾り泡: タップで割れるだけ＋補充 */
+const decoField = $("deco-field");
+const DECO_TARGET = 10;
+function spawnDeco(rise){
+  if(!decoField || !titleEl || titleEl.classList.contains("hide")) return;
+  const W = decoField.clientWidth, H = decoField.clientHeight;
+  if(W < 60 || H < 60) return;
+  const d = Math.round(24 + Math.random()*66);
+  const el = document.createElement("div");
+  el.className = "deco";
+  el.style.width = d + "px"; el.style.height = d + "px";
+  el.style.left = Math.round(Math.random() * Math.max(1, W - d)) + "px";
+  const targetY = Math.round(H * 0.06 + Math.random() * Math.max(1, H * 0.9 - d));
+  el.style.animationDuration = (4 + Math.random()*3.5).toFixed(2) + "s";
+  el.style.animationDelay = (-Math.random()*4).toFixed(2) + "s";
+  if(rise){
+    el.style.top = (H + 8) + "px";
+    decoField.appendChild(el);
+    requestAnimationFrame(()=> requestAnimationFrame(()=>{
+      el.style.transition = "top 3s cubic-bezier(.22,.61,.36,1)";
+      el.style.top = targetY + "px";
+      setTimeout(()=>{ el.style.transition = ""; }, 3100);
+    }));
+  } else {
+    el.style.top = targetY + "px";
+    decoField.appendChild(el);
+  }
+  el.addEventListener("click", ()=>{
+    if(el.classList.contains("pop")) return;
+    Snd.init(); Snd.pop(0.05, 620 + Math.random()*320);
+    el.classList.add("pop");
+    setTimeout(()=> el.remove(), 180);
+    setTimeout(()=> spawnDeco(true), 2400 + Math.random()*2200);
+  });
+}
+if(decoField) for(let i=0;i<DECO_TARGET;i++) spawnDeco(false);
+/* グリッド式レイアウトのため、リサイズ時の泡の再配置は不要 */
+
+/* ---------- テスト用フック ---------- */
+const WG = {
+  phase:"foam", foamPct:0, cleanPct:0, target:0, night:false,
+  isNight(){ return night; },
+  toggleNight(){ flipNight(); return night; },
+  gun(){ const n = nozzlePos(), g = gripPos(), b = tankPos();
+    return { state:gun.state, mode:gun.mode, x:Math.round(gun.x), y:Math.round(gun.y),
+             angle:+gun.angle.toFixed(1), targetAngle:+gunAimTarget.toFixed(1),
+             nozzle:[Math.round(n.x), Math.round(n.y)], grip:[Math.round(g.x), Math.round(g.y)],
+             bottle:[Math.round(b.x), Math.round(b.y)] }; },
+  bottle(){ const b = tankPos(); return [Math.round(b.x), Math.round(b.y)]; },
+  aim(){ const d = jetDir();
+    return { angle:+gun.angle.toFixed(1), targetAngle:+gunAimTarget.toFixed(1),
+             jetDeg:+(Math.atan2(d[1], d[0])*180/Math.PI).toFixed(1), upAngle:+HOLD_ANGLE.toFixed(1) }; },
+  grip(){ const g = gripPos(); return [Math.round(g.x), Math.round(g.y)]; },
+  touch(){ return { down:pointer.down, x:Math.round(pointer.x), y:Math.round(pointer.y) }; },
+  hose(){ return hose.pts.map(p=>[+p.x.toFixed(1), +p.y.toFixed(1)]); },
+  jet(){ if(!lastJet) return null;
+    return { tip: lastJet.tip.map(v=>Math.round(v)), dir: lastJet.dir.map(v=>+v.toFixed(2)),
+             imp: lastJet.imp.map(v=>Math.round(v)),
+             spawns: spawnLog.slice(-8).map(p=>p.map(v=>Math.round(v))) }; },
+  nozzleTip(){ const n = nozzlePos(); return [Math.round(n.x), Math.round(n.y)]; },
+  sceneInfo(){ const r = scene.getBoundingClientRect();
+    return { w: Math.round(r.width), h: Math.round(r.height), vh: window.innerHeight,
+             viewBox: scene.getAttribute("viewBox") }; },
+  titleShown(){ return !!titleEl && !titleEl.classList.contains("hide"); },
+  bigText(){ const el = $("phaseBig"); return el.classList.contains("show") ? el.textContent : ""; },
+  clearName(){ const el = $("clearName"); return el.classList.contains("show") ? el.textContent.trim() : ""; },
+  start(i){ startFromTitle(i||0); },
+  targets(){ return TARGETS.map((t,i)=>({ id:t.id, name:t.name, emoji:t.emoji, size:t.size, cat:catOf(i).id })); },
+  targetCount(){ return TARGETS.length; },
+  targetName(){ return TARGETS[targetIdx].name; },
+  targetId(){ return TARGETS[targetIdx].id; },
+  startName(key){ const i = TARGETS.findIndex(t=>t.name===key || t.id===key);
+    if(i<0) return false;
+    if(titleEl && !titleEl.classList.contains("hide")) startFromTitle(i);
+    else buildTarget(i, true);
+    return true; },
+  doneList(){ return Array.from(loadDone()); },
+  choose(){ showTitle(); },
+  startCategory(catId){ /* タイトル表示中はカテゴリ開始、ゲーム中はカテゴリ内ランダム切替 */
+    if(titleEl && !titleEl.classList.contains("hide")) startCategory(catId);
+    else switchCategory(catId); },
+  switchCategory(catId){ switchCategory(catId); },
+  sprayAt(x,y){ applyFoam(x,y,0.65); },
+  showerAt(x,y){ applyShower(x,y,0.65); },
+  next(){ goNext(); },
+  again(){ buildTarget(targetIdx, true); },
+  cells(){ return cells.map(c=>[Math.round(c.rx), Math.round(c.ry)]); },
+  category(){ return catOf(targetIdx).id; },
+  catOfName(key){ const i = TARGETS.findIndex(t=>t.name===key || t.id===key);
+    return i<0 ? null : catOf(i).id; },
+  targetSize(){ return curScale; },
+  foamStats(){
+    const byKind = {};
+    for(const p of parts) byKind[p.kind] = (byKind[p.kind]||0)+1;
+    let visualR = 0, visCells = 0;
+    for(const c of cells){
+      if(c.foam <= 0) continue;
+      visCells++;
+      visualR += c.foamBaseRSum * (0.35 + 1.18*c.foam);
+    }
+    return { particles: byKind, totalParts: parts.length,
+             foamVisualR: Math.round(visualR), foamedCells: visCells, cellCount: cells.length };
+  },
+  coverage(){ return { covered: coveredCount, clean: cleanCount, total: cells.length,
+             foamPct, cleanPct }; },
+  measure(){ const r = bodyG.getBoundingClientRect(), sr = scene.getBoundingClientRect();
+    return { name: TARGETS[targetIdx].name, scale: curScale,
+             bodyW: Math.round(r.width), sceneW: Math.round(sr.width),
+             ratio: +(r.width/sr.width).toFixed(3) }; }
+};
+window.WG = WG;
+
+function fitScene(){
+  const r = $("stage").getBoundingClientRect();
+  if(r.width > 50 && r.height > 50)
+    sceneH = Math.round(clamp(400 * r.height / r.width, 460, 660));
+  scene.setAttribute("viewBox", `0 0 400 ${sceneH}`);
+  sceneTop.setAttribute("viewBox", `0 0 400 ${sceneH}`);
+  if(r.width > 50 && r.height > 50){
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  }
+  $("skyRect").setAttribute("height", sceneH);
+  TARGET_DY = sceneH - 450;
+  $("groundG").setAttribute("transform", `translate(0 ${TARGET_DY})`);
+  $("faucetG").setAttribute("transform", `translate(0 ${sceneH - 320})`);
+  HOSE_ANCHOR.y = sceneH - 26;
+  HOSE_FLOOR = sceneH - 18;
+  if(typeof gun !== "undefined" && gun.state === "stand"){ /* 定位置はsceneH連動なので追随させる */
+    const s = standPos(); gun.x = s.x; gun.y = s.y; initHose(); renderGun();
+  }
+  if($("clearName").classList.contains("show")) fitClearName(); /* 画面幅が変わったら名前カードも合わせ直す */
+}
+window.addEventListener("resize", fitScene);
+/* 夜空の星（決定的乱数で配置、一部は瞬く） */
+(function makeStars(){
+  const g = $("starsG"); if(!g) return;
+  const rand = rng(20261202);
+  for(let i=0;i<44;i++){
+    const c = mkCircle(8 + rand()*384, 8 + rand()*235, .9 + rand()*1.5, "#ffffff", .5 + rand()*.5);
+    if(rand() < .45){
+      c.setAttribute("class", "tw");
+      c.style.animationDelay = (-rand()*3).toFixed(2) + "s";
+      c.style.animationDuration = (2.2 + rand()*1.8).toFixed(2) + "s";
+    }
+    g.appendChild(c);
+  }
+})();
+fitScene();
+buildTarget(randomTargetIndex(-1), false); /* 起動時の対象は毎回ランダム */
+syncCatButtons();
+requestAnimationFrame(frame);
+</script>
+
+<!-- kids-games: ポータルへもどるボタン -->
+<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
+</body>
+</html>

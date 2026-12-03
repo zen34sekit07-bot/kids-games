@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ドキドキふうせん</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { overscroll-behavior:none; }
+  body {
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",sans-serif;
+    background:linear-gradient(180deg,#81d4fa 0%,#e1f5fe 55%,#c8e6c9 100%);
+    min-height:100vh; color:#37474f; user-select:none; -webkit-user-select:none;
+    display:flex; flex-direction:column; align-items:center;
+    touch-action:none;
+  }
+  #app { width:100%; max-width:430px; padding:10px 12px 14px; display:flex; flex-direction:column; align-items:center; flex:1; }
+  header { width:100%; display:flex; align-items:center; gap:8px; }
+  #title { font-size:22px; font-weight:900; letter-spacing:.02em; white-space:nowrap;
+    text-shadow:0 2px 0 #ffffff, 0 4px 8px rgba(2,119,189,.25); }
+  #title .t1 { color:#ef5350; } #title .t2 { color:#fb8c00; } #title .t3 { color:#fdd835; }
+  #title .t4 { color:#43a047; } #title .t5 { color:#1e88e5; } #title .t6 { color:#8e24aa; }
+  #title .t7 { color:#ec407a; } #title .t8 { color:#ef5350; }
+  #starPill { margin-left:auto; display:flex; align-items:center; gap:4px; background:rgba(255,255,255,.8);
+    border:2px solid #ffffff; border-radius:999px; padding:4px 12px; box-shadow:0 2px 6px rgba(0,0,0,.08);
+    font-size:19px; font-weight:900; color:#f9a825; }
+  #starPill.bump { animation:bump .45s ease; }
+  @keyframes bump { 0%{transform:scale(1)} 40%{transform:scale(1.25) rotate(-4deg)} 100%{transform:scale(1)} }
+  #muteBtn { width:46px; height:46px; border-radius:50%; border:3px solid #ffffff; background:#fff;
+    font-size:21px; box-shadow:0 2px 6px rgba(0,0,0,.12); cursor:pointer; flex:none; }
+  #msg { margin-top:8px; font-size:21px; font-weight:900; color:#455a64; text-align:center; min-height:30px; }
+  #msg .danger { color:#e53935; }
+  #msg .yay { color:#fb8c00; }
+  #stage { position:relative; width:100%; margin-top:4px; border-radius:22px; overflow:hidden;
+    box-shadow:0 6px 18px rgba(2,119,189,.18); border:3px solid #ffffff; background:#aee3fb; flex:1; }
+  #scene { display:block; width:100%; height:100%; touch-action:none; }
+  #award { position:absolute; left:50%; top:16%; transform:translate(-50%,-50%) scale(0);
+    font-size:52px; letter-spacing:6px; pointer-events:none; text-shadow:0 3px 0 #fff, 0 6px 14px rgba(0,0,0,.2); }
+  #award.show { animation:awardPop 1.4s ease forwards; }
+  @keyframes awardPop {
+    0% { transform:translate(-50%,-50%) scale(0) rotate(-10deg); opacity:0; }
+    25% { transform:translate(-50%,-50%) scale(1.25) rotate(4deg); opacity:1; }
+    45% { transform:translate(-50%,-50%) scale(1) rotate(0deg); }
+    80% { opacity:1; }
+    100% { transform:translate(-50%,-70%) scale(1); opacity:0; }
+  }
+  #rainbow { position:absolute; left:50%; top:6%; transform:translateX(-50%) scale(0); font-size:64px; pointer-events:none; }
+  #rainbow.show { animation:rainbowPop 2s ease forwards; }
+  @keyframes rainbowPop {
+    0% { transform:translateX(-50%) scale(0); opacity:0; }
+    20% { transform:translateX(-50%) scale(1.15); opacity:1; }
+    35% { transform:translateX(-50%) scale(1); }
+    85% { opacity:1; }
+    100% { transform:translateX(-50%) scale(1); opacity:0; }
+  }
+  .confetti { position:absolute; border-radius:2px; pointer-events:none; }
+  #sunMoonG { cursor:pointer; }
+  .star { animation:twinkle 2.4s ease-in-out infinite; }
+  @keyframes twinkle { 0%,100% { opacity:.3; } 50% { opacity:1; } }
+  #hint { margin-top:10px; font-size:20px; font-weight:900; color:#546e7a; text-align:center; }
+  #hint .press { color:#e53935; animation:hintPulse 1.2s ease-in-out infinite; display:inline-block; }
+  @keyframes hintPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
+
+  /* ---- タイトル画面（つなげてパズルと同デザイン） ---- */
+  #title-screen {
+    position:fixed; inset:0; z-index:40; overflow:hidden;
+    background:linear-gradient(180deg, #3f9be0 0%, #6fc0f2 34%, #a5dcf9 62%, #d8f3ff 100%);
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+    transition:opacity .45s ease;
+  }
+  #title-screen.hide { opacity:0; pointer-events:none; }
+  .cloud {
+    position:absolute; left:0; border-radius:999px; opacity:.97;
+    background:linear-gradient(180deg, #ffffff 52%, #d9efff 100%);
+    box-shadow:inset 0 -9px 13px rgba(110,165,220,.38), inset 0 5px 8px rgba(255,255,255,1);
+    filter:drop-shadow(0 6px 8px rgba(70,130,185,.30));
+    animation-name:cloudDrift; animation-timing-function:linear; animation-iteration-count:infinite;
+  }
+  .cloud::before, .cloud::after { content:""; position:absolute; border-radius:50%; }
+  .cloud::before { background:linear-gradient(180deg, #ffffff 55%, #e4f2fe 100%); box-shadow:inset 0 -7px 10px rgba(110,165,220,.30); }
+  .cloud::after  { background:linear-gradient(180deg, #ffffff 55%, #e0f0fd 100%); box-shadow:inset 0 -6px 9px rgba(110,165,220,.30); }
+  .cloud::before { width:52%; height:190%; left:13%; top:-95%; }
+  .cloud::after  { width:34%; height:125%; right:13%; top:-55%; }
+  @keyframes cloudDrift {
+    from { transform:translateX(-45vw); }
+    to   { transform:translateX(115vw); }
+  }
+  .title-inner { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; padding:9vh 8px 0; }
+  .big-title {
+    margin:0; font-weight:900; white-space:nowrap; line-height:1.15;
+    font-size:clamp(34px, 11.4vw, 96px); letter-spacing:.01em;
+  }
+  .big-title span {
+    display:inline-block; position:relative;
+    -webkit-text-stroke:.05em currentColor;
+    text-shadow:
+      2.6px 0 0 #fff, -2.6px 0 0 #fff, 0 2.6px 0 #fff, 0 -2.6px 0 #fff,
+      2.6px 2.6px 0 #fff, -2.6px 2.6px 0 #fff, 2.6px -2.6px 0 #fff, -2.6px -2.6px 0 #fff,
+      0 11px 13px rgba(22,75,135,.55);
+    animation:titleBounce 1.7s ease-in-out infinite;
+  }
+  .big-title span::after {
+    content:attr(data-ch); position:absolute; left:0; top:0; pointer-events:none;
+    text-shadow:none; -webkit-text-stroke:0;
+    background:linear-gradient(180deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.30) 42%, rgba(255,255,255,0) 62%);
+    -webkit-background-clip:text; background-clip:text;
+    color:transparent; -webkit-text-fill-color:transparent;
+  }
+  @keyframes titleBounce {
+    0%, 100% { transform:translateY(0) rotate(-1.5deg); }
+    50% { transform:translateY(-11px) rotate(1.5deg); }
+  }
+  #title-hint {
+    margin-top:12px; white-space:nowrap; line-height:1.2;
+    font-size:clamp(19px, 5.8vw, 36px); font-weight:900; letter-spacing:.05em;
+  }
+  #title-hint span {
+    display:inline-block; color:#1663a6;
+    -webkit-text-stroke:.045em #1663a6;
+    text-shadow:
+      2px 0 0 #fff, -2px 0 0 #fff, 0 2px 0 #fff, 0 -2px 0 #fff,
+      2px 2px 0 #fff, -2px 2px 0 #fff, 2px -2px 0 #fff, -2px -2px 0 #fff,
+      0 6px 8px rgba(22,75,135,.45);
+    animation:hintWave 1.5s ease-in-out infinite;
+  }
+  @keyframes hintWave {
+    0%, 55%, 100% { transform:translateY(0); }
+    27% { transform:translateY(-9px); }
+  }
+  #bubble-field { position:absolute; left:0; right:0; top:27%; bottom:4%; z-index:2; }
+  #deco-field { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden; }
+  .bubble {
+    position:absolute; width:var(--bs, 220px); height:var(--bs, 220px); border-radius:50%; border:none; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; padding:0;
+    background:
+      radial-gradient(circle at 33% 27%, rgba(255,255,255,.95) 0%, rgba(255,255,255,.38) 17%, rgba(255,255,255,0) 42%),
+      radial-gradient(circle at 50% 50%, rgba(190,230,255,.16) 52%, rgba(150,205,255,.28) 80%, rgba(255,255,255,.55) 95%, rgba(170,215,255,.6) 100%);
+    box-shadow: inset 0 0 26px rgba(255,255,255,.35), inset -9px -13px 22px rgba(120,180,240,.28), 0 12px 24px rgba(30,90,150,.20);
+    animation:bubbleDrift 5s ease-in-out infinite alternate;
+  }
+  .bubble::after {
+    content:""; position:absolute; right:16%; bottom:13%; width:26%; height:15%;
+    border-radius:50%; background:rgba(255,255,255,.35); transform:rotate(-24deg);
+  }
+  .bubble .bic { font-size:calc(var(--bs, 220px) * .5); line-height:1; pointer-events:none; filter:drop-shadow(0 2px 3px rgba(20,60,110,.35)); transform:rotate(var(--tilt, 0deg)); }
+  @keyframes bubbleDrift { from { transform:translateY(-10px); } to { transform:translateY(12px); } }
+  .bubble.pop { animation:bubblePop .18s ease-in forwards; }
+  @keyframes bubblePop {
+    35% { transform:scale(1.22); opacity:.95; }
+    100% { transform:scale(1.75); opacity:0; }
+  }
+  .deco {
+    position:absolute; border-radius:50%; pointer-events:auto; cursor:pointer;
+    background:
+      radial-gradient(circle at 33% 27%, rgba(255,255,255,.9) 0%, rgba(255,255,255,.34) 18%, rgba(255,255,255,0) 44%),
+      radial-gradient(circle at 50% 50%, rgba(190,230,255,.13) 52%, rgba(150,205,255,.24) 80%, rgba(255,255,255,.5) 95%, rgba(170,215,255,.55) 100%);
+    box-shadow: inset 0 0 10px rgba(255,255,255,.32), inset -3px -5px 9px rgba(120,180,240,.25), 0 5px 10px rgba(30,90,150,.16);
+    animation:bubbleDrift 5s ease-in-out infinite alternate;
+  }
+  .deco.pop { animation:bubblePop .16s ease-in forwards; }
+  @media (prefers-reduced-motion: reduce) {
+    .big-title span, #title-hint span, .bubble, .deco, .cloud { animation:none; }
+  }
+</style>
+</head>
+<body>
+<div id="title-screen" role="dialog" aria-label="タイトル">
+  <div class="cloud" style="top:6%;  width:110px; height:34px; animation-duration:65s; animation-delay:-12s;"></div>
+  <div class="cloud" style="top:14%; width:70px;  height:22px; animation-duration:48s; animation-delay:-30s; opacity:.85;"></div>
+  <div class="cloud" style="top:24%; width:150px; height:46px; animation-duration:85s; animation-delay:-55s;"></div>
+  <div class="cloud" style="top:38%; width:56px;  height:18px; animation-duration:40s; animation-delay:-6s;  opacity:.8;"></div>
+  <div class="cloud" style="top:52%; width:96px;  height:30px; animation-duration:58s; animation-delay:-38s; opacity:.9;"></div>
+  <div class="cloud" style="top:66%; width:64px;  height:20px; animation-duration:44s; animation-delay:-20s; opacity:.75;"></div>
+  <div class="cloud" style="top:78%; width:128px; height:40px; animation-duration:75s; animation-delay:-64s; opacity:.9;"></div>
+  <div class="title-inner">
+    <h1 class="big-title" aria-label="ドキドキふうせん"><span data-ch="ド" style="color:#ff5d5d; animation-delay:0s;">ド</span><span data-ch="キ" style="color:#ff9f2e; animation-delay:.1s;">キ</span><span data-ch="ド" style="color:#f5b800; animation-delay:.2s;">ド</span><span data-ch="キ" style="color:#39c26d; animation-delay:.3s;">キ</span><span data-ch="ふ" style="color:#2ea6ff; animation-delay:.4s;">ふ</span><span data-ch="う" style="color:#7a5cff; animation-delay:.5s;">う</span><span data-ch="せ" style="color:#ff6ec7; animation-delay:.6s;">せ</span><span data-ch="ん" style="color:#ff5d5d; animation-delay:.7s;">ん</span></h1>
+    <div id="title-hint" aria-hidden="true"><span style="animation-delay:-0.00s;">お</span><span style="animation-delay:-0.13s;">し</span><span style="animation-delay:-0.26s;">て</span><span style="animation-delay:-0.39s;">ふ</span><span style="animation-delay:-0.52s;">く</span><span style="animation-delay:-0.65s;">ら</span><span style="animation-delay:-0.78s;">ま</span><span style="animation-delay:-0.91s;">そ</span><span style="animation-delay:-1.04s;">う</span></div>
+  </div>
+  <div id="deco-field" aria-hidden="true"></div>
+  <div id="bubble-field" role="group" aria-label="ふうせんをタップしてスタート">
+    <button class="bubble" id="startBubble" aria-label="ふうせんでスタート" style="animation-duration:5.6s; animation-delay:-1.2s;"><span class="bic">🎈</span></button>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <div id="title"><span class="t1">ド</span><span class="t2">キ</span><span class="t3">ド</span><span class="t4">キ</span><span class="t5">ふ</span><span class="t6">う</span><span class="t7">せ</span><span class="t8">ん</span></div>
+    <div id="starPill">⭐ × <span id="starCount">0</span></div>
+    <button id="muteBtn" aria-label="おと オン・オフ">🔊</button>
+  </header>
+  <div id="msg">ふうせん、ふくらまそう！</div>
+  <div id="stage">
+    <svg id="scene" viewBox="0 0 360 520" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1">
+          <stop id="skyStop0" offset="0" stop-color="#7ecbf7"/>
+          <stop id="skyStop1" offset="1" stop-color="#dff5ff"/>
+        </linearGradient>
+        <radialGradient id="glowG" cx="0.5" cy="0.5" r="0.5">
+          <stop id="glowStop0" offset="0" stop-color="#fff9c4" stop-opacity="0.95"/>
+          <stop id="glowStop1" offset="0.45" stop-color="#ff8a80" stop-opacity="0.55"/>
+          <stop id="glowStop2" offset="1" stop-color="#ef5350" stop-opacity="0"/>
+        </radialGradient>
+        <mask id="moonMask">
+          <circle cx="312" cy="52" r="24" fill="#ffffff"/>
+          <circle cx="325" cy="43" r="20" fill="#000000"/>
+        </mask>
+        <radialGradient id="bodyG" cx="0.35" cy="0.28" r="0.95">
+          <stop id="stopLight" offset="0" stop-color="#ffffff"/>
+          <stop id="stopBody" offset="0.55" stop-color="#ef5350"/>
+          <stop id="stopDark" offset="1" stop-color="#c62828"/>
+        </radialGradient>
+      </defs>
+      <rect x="0" y="0" width="360" height="520" fill="url(#skyG)"/>
+      <g id="starsG" fill="#ffffff" style="display:none">
+        <circle class="star" cx="28" cy="42" r="2.2"/>
+        <circle class="star" cx="70" cy="96" r="1.6" style="animation-delay:-.6s"/>
+        <circle class="star" cx="120" cy="34" r="1.9" style="animation-delay:-1.2s"/>
+        <circle class="star" cx="168" cy="78" r="1.4" style="animation-delay:-.3s"/>
+        <circle class="star" cx="205" cy="30" r="2.1" style="animation-delay:-1.7s"/>
+        <circle class="star" cx="246" cy="88" r="1.5" style="animation-delay:-.9s"/>
+        <circle class="star" cx="36" cy="150" r="1.5" style="animation-delay:-1.4s"/>
+        <circle class="star" cx="150" cy="128" r="1.7" style="animation-delay:-.5s"/>
+        <circle class="star" cx="330" cy="130" r="1.8" style="animation-delay:-1.1s"/>
+        <circle class="star" cx="292" cy="170" r="1.3" style="animation-delay:-.2s"/>
+        <circle class="star" cx="96" cy="196" r="1.3" style="animation-delay:-1.9s"/>
+        <circle class="star" cx="222" cy="160" r="1.4" style="animation-delay:-.8s"/>
+        <circle class="star" cx="52" cy="238" r="1.2" style="animation-delay:-1.5s"/>
+        <circle class="star" cx="318" cy="232" r="1.2" style="animation-delay:-.4s"/>
+      </g>
+      <g id="cloudsG" fill="#ffffff" opacity="0.92">
+        <ellipse cx="62" cy="66" rx="34" ry="15"/>
+        <ellipse cx="88" cy="58" rx="26" ry="18"/>
+        <ellipse cx="268" cy="112" rx="30" ry="13"/>
+        <ellipse cx="290" cy="105" rx="22" ry="15"/>
+        <ellipse cx="96" cy="150" rx="24" ry="11"/>
+        <ellipse cx="114" cy="144" rx="17" ry="12"/>
+      </g>
+      <path id="hillBack" d="M0 470 Q 90 438 180 466 T 360 458 V520 H0 Z" fill="#81c784"/>
+      <path id="hillFront" d="M0 492 Q 120 466 220 488 T 360 484 V520 H0 Z" fill="#66bb6a"/>
+      <g fill="#43a047" opacity="0.55">
+        <path d="M30 500 l3 -12 l3 12 z"/><path d="M44 502 l3 -10 l3 10 z"/>
+        <path d="M318 506 l3 -12 l3 12 z"/><path d="M332 504 l3 -10 l3 10 z"/>
+        <path d="M160 512 l3 -10 l3 10 z"/>
+      </g>
+      <g id="deflatedG" style="display:none">
+        <path id="deflatedBody" d=""/>
+        <path id="deflatedString" d="" fill="none" stroke="#78909c" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <g id="balloonG">
+        <ellipse id="bGlow" cx="180" cy="212" rx="60" ry="70" fill="url(#glowG)" opacity="0"/>
+        <path id="bString" d="" fill="none" stroke="#78909c" stroke-width="2.4" stroke-linecap="round"/>
+        <ellipse id="bBody" cx="180" cy="212" rx="46" ry="54" fill="url(#bodyG)"/>
+        <ellipse id="bHighlight" cx="162" cy="188" rx="13" ry="21" fill="#ffffff" opacity="0.55" transform="rotate(-18 162 188)"/>
+        <ellipse id="bSpec" cx="168" cy="182" rx="5" ry="8" fill="#ffffff" opacity="0.85" transform="rotate(-18 168 182)"/>
+        <path id="bKnot" d=""/>
+        <g id="face">
+          <path id="eyeL" d="" fill="none" stroke="#37474f" stroke-width="3.4" stroke-linecap="round"/>
+          <path id="eyeR" d="" fill="none" stroke="#37474f" stroke-width="3.4" stroke-linecap="round"/>
+          <circle id="pupilL" r="3" fill="#37474f" style="display:none"/>
+          <circle id="pupilR" r="3" fill="#37474f" style="display:none"/>
+          <path id="browL" d="" fill="none" stroke="#37474f" stroke-width="2.6" stroke-linecap="round" style="display:none"/>
+          <path id="browR" d="" fill="none" stroke="#37474f" stroke-width="2.6" stroke-linecap="round" style="display:none"/>
+          <path id="mouth" d="" fill="none" stroke="#37474f" stroke-width="3.4" stroke-linecap="round"/>
+          <g id="sweat" style="display:none" fill="#4fc3f7" stroke="#29b6f6" stroke-width="1">
+            <path id="sweatL" d=""/>
+            <path id="sweatR" d=""/>
+            <path id="sweatL2" d="" style="display:none"/>
+            <path id="sweatR2" d="" style="display:none"/>
+          </g>
+          <ellipse id="cheekL" rx="7" ry="4.4" fill="#ffab91" opacity="0.75"/>
+          <ellipse id="cheekR" rx="7" ry="4.4" fill="#ffab91" opacity="0.75"/>
+        </g>
+      </g>
+      <g id="shardsG"></g>
+      <g id="sunMoonG">
+        <circle id="sunHalo" cx="312" cy="52" r="34" fill="#fff59d" opacity="0.35"/>
+        <circle id="sunBody" cx="312" cy="52" r="26" fill="#fff59d"/>
+        <circle id="moonHalo" cx="312" cy="52" r="34" fill="#fdf3c4" opacity="0.18" style="display:none"/>
+        <circle id="moonBody" cx="312" cy="52" r="24" fill="#fdf3c4" mask="url(#moonMask)" style="display:none"/>
+        <circle cx="312" cy="52" r="44" fill="#000000" fill-opacity="0"/>
+      </g>
+    </svg>
+    <div id="award"></div>
+    <div id="rainbow">🌈</div>
+  </div>
+  <div id="hint">👆 <span class="press">おしっぱなし</span>で ふくらむよ</div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var stage = $("stage"), msgEl = $("msg"), awardEl = $("award"), starPill = $("starPill"), starCountEl = $("starCount");
+var balloonG = $("balloonG"), bBody = $("bBody"), bHighlight = $("bHighlight"), bSpec = $("bSpec"), bKnot = $("bKnot"), bString = $("bString");
+var eyeL = $("eyeL"), eyeR = $("eyeR"), pupilL = $("pupilL"), pupilR = $("pupilR"), browL = $("browL"), browR = $("browR"), mouth = $("mouth");
+var sweatG = $("sweat"), sweatL = $("sweatL"), sweatR = $("sweatR"), sweatL2 = $("sweatL2"), sweatR2 = $("sweatR2"), cheekL = $("cheekL"), cheekR = $("cheekR");
+var deflatedG = $("deflatedG"), deflatedBody = $("deflatedBody"), deflatedString = $("deflatedString");
+var shardsG = $("shardsG");
+var stopLight = $("stopLight"), stopBody = $("stopBody"), stopDark = $("stopDark");
+var bGlow = $("bGlow"), glowStop0 = $("glowStop0"), glowStop1 = $("glowStop1"), glowStop2 = $("glowStop2");
+var sunMoonG = $("sunMoonG"), sunBody = $("sunBody"), sunHalo = $("sunHalo"), moonBody = $("moonBody"), moonHalo = $("moonHalo");
+var starsG = $("starsG"), cloudsG = $("cloudsG"), hillBack = $("hillBack"), hillFront = $("hillFront");
+var skyStop0 = $("skyStop0"), skyStop1 = $("skyStop1");
+
+var COLORS = [
+  { body:"#ef5350", dark:"#c62828", light:"#ff8a80" },
+  { body:"#42a5f5", dark:"#1565c0", light:"#90caf9" },
+  { body:"#ffca28", dark:"#f9a825", light:"#ffe082" },
+  { body:"#ec407a", dark:"#ad1457", light:"#f48fb1" },
+  { body:"#66bb6a", dark:"#2e7d32", light:"#a5d6a7" },
+  { body:"#ab47bc", dark:"#6a1b9a", light:"#ce93d8" },
+  { body:"#ffa726", dark:"#e65100", light:"#ffcc80" }
+];
+var START_SIZE = 0.15;
+var GROW_RATE = 0.142;           // 上限まで約6秒
+var FLY_MIN = START_SIZE + 0.15; // ここまでは離しても止まるだけ（少しずつ膨らませられる）。これ以上で離すと飛んでいく
+var FORE_LEAD = 0.085;           // 割れる手前この幅（押している時間で約0.6秒ぶん）から必ず予兆（限界顔＋最大プルプル）に入る
+var night = false;               // 夜モード（太陽タップで切替）
+
+var size = START_SIZE;
+var popAt = 0.7;
+var state = "ready";             // ready | flying | popped
+var pressing = false;
+var stars = 0;
+var colorIdx = 0;
+var spawnT = 1;                  // 出現アニメ 0→1
+var flyT = 0, popT = 0;
+var activePointer = null;
+var started = false;             // タイトル画面を抜けたか
+var curStage = 0;                // 表情の段階 0..4
+var curRx = 0, tremorAmp = 0;    // テスト用に公開する現在値
+var lastMsgStage = -1;
+
+function drawPopAt(){
+  // 25%未満では絶対に割れない。25〜100%で抽選（100%到達で必ず割れる）
+  popAt = 0.25 + Math.random() * 0.75;
+}
+function starsFor(s){
+  if (s < 0.55) return 1;
+  if (s < 0.80) return 2;
+  return 3;
+}
+function faceStageFor(s){
+  if (s < 0.38) return 0;
+  if (s < 0.55) return 1;
+  if (s < 0.70) return 2;
+  if (s < 0.86) return 3;
+  return 4;
+}
+function isForeshadow(){
+  // 割れポイントに近づいたら、サイズが小さくても予兆（最終段階）に入る
+  return state === "ready" && size >= popAt - FORE_LEAD;
+}
+function effectiveStage(){
+  return isForeshadow() ? 4 : faceStageFor(size);
+}
+function setMsg(html){ msgEl.innerHTML = html; }
+
+/* ---------------- 音 (WebAudio合成) ---------------- */
+var AC = null, masterGain = null, noiseBuf = null, muted = false;
+var inflateNodes = null, squeakTimer = 0;
+function ensureAudio(){
+  if (AC) { if (AC.state === "suspended") AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = AC.createGain(); masterGain.gain.value = muted ? 0 : 0.9;
+    masterGain.connect(AC.destination);
+    var len = AC.sampleRate * 1.2;
+    noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  } catch(e) { AC = null; }
+}
+function tone(freqA, freqB, dur, type, vol, delay){
+  if (!AC || muted) return;
+  var t0 = AC.currentTime + (delay || 0);
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || "sine";
+  o.frequency.setValueAtTime(freqA, t0);
+  if (freqB && freqB !== freqA) o.frequency.exponentialRampToValueAtTime(Math.max(30, freqB), t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(masterGain);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function startInflateSound(){
+  if (!AC || muted || inflateNodes) return;
+  var src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  var bp = AC.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 500; bp.Q.value = 0.8;
+  var g = AC.createGain(); g.gain.value = 0.045;
+  src.connect(bp); bp.connect(g); g.connect(masterGain);
+  src.start();
+  inflateNodes = { src: src, bp: bp, g: g };
+}
+function stopInflateSound(){
+  if (!inflateNodes) return;
+  try { inflateNodes.src.stop(); } catch(e) {}
+  inflateNodes = null;
+}
+function squeak(){
+  // ゴムの「キュッ」: 短い上向きスイープ。サイズが大きいほど高い
+  var base = 500 + size * 700;
+  tone(base, base * (1.25 + Math.random() * 0.2), 0.09, "sine", 0.05);
+}
+function popSound(){
+  if (!AC || muted) return;
+  var t0 = AC.currentTime;
+  var src = AC.createBufferSource(); src.buffer = noiseBuf;
+  var hp = AC.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 800;
+  var g = AC.createGain();
+  g.gain.setValueAtTime(0.42, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+  src.connect(hp); hp.connect(g); g.connect(masterGain);
+  src.start(t0); src.stop(t0 + 0.3);
+  tone(260, 50, 0.26, "sine", 0.3);      // 「ポン」という芯
+  tone(1100, 240, 0.07, "square", 0.08); // 破裂の鋭さ
+}
+function decoPopSound(){
+  tone(850, 1500, 0.09, "sine", 0.07);
+}
+function flySound(){
+  tone(660, 660, 0.1, "triangle", 0.12);
+  tone(880, 880, 0.14, "triangle", 0.12, 0.09);
+  // ヒューッ（小さく下がっていく）
+  tone(1500, 620, 1.0, "sine", 0.045, 0.15);
+}
+function sparkleSound(n){
+  var base = [1318, 1568, 2093];
+  for (var i = 0; i < n; i++) tone(base[i], base[i], 0.16, "triangle", 0.11, i * 0.09);
+}
+function rainbowSound(){
+  var notes = [523, 659, 784, 1046, 1318];
+  for (var i = 0; i < notes.length; i++) tone(notes[i], notes[i], 0.2, "triangle", 0.1, i * 0.08);
+}
+$("muteBtn").addEventListener("click", function(ev){
+  ev.stopPropagation();
+  muted = !muted;
+  $("muteBtn").textContent = muted ? "🔇" : "🔊";
+  if (masterGain) masterGain.gain.value = muted ? 0 : 0.9;
+  if (muted) stopInflateSound();
+});
+
+/* ---------------- 昼/夜（太陽タップで切替） ---------------- */
+function setNight(n){
+  night = !!n;
+  sunBody.style.display = night ? "none" : "";
+  sunHalo.style.display = night ? "none" : "";
+  moonBody.style.display = night ? "" : "none";
+  moonHalo.style.display = night ? "" : "none";
+  starsG.style.display = night ? "" : "none";
+  skyStop0.setAttribute("stop-color", night ? "#2e3d66" : "#7ecbf7");
+  skyStop1.setAttribute("stop-color", night ? "#8fa5cf" : "#dff5ff");
+  cloudsG.setAttribute("opacity", night ? "0.30" : "0.92");
+  hillBack.setAttribute("fill", night ? "#46648c" : "#81c784");
+  hillFront.setAttribute("fill", night ? "#38567d" : "#66bb6a");
+  stage.style.background = night ? "#2e3d66" : "#aee3fb";
+}
+sunMoonG.addEventListener("pointerdown", function(ev){
+  ev.stopPropagation(); // 膨らませる操作にしない
+  ensureAudio();
+  setNight(!night);
+  if (night) tone(1175, 880, 0.18, "sine", 0.06);
+  else tone(880, 1175, 0.18, "sine", 0.06);
+});
+
+/* ---------------- 描画 ---------------- */
+var CX = 180, CY = 212;
+function dropPath(cx, cy, s){
+  return "M" + cx + " " + cy + " C " + (cx - s) + " " + (cy + s * 1.1) + ", " + (cx - s * 0.7) + " " + (cy + s * 1.9) + ", " + cx + " " + (cy + s * 2.1)
+       + " C " + (cx + s * 0.7) + " " + (cy + s * 1.9) + ", " + (cx + s) + " " + (cy + s * 1.1) + ", " + cx + " " + cy + " Z";
+}
+function circlePath(cx, cy, r){
+  return "M" + (cx - r) + " " + cy + " a" + r + " " + r + " 0 1 0 " + (2 * r) + " 0 a" + r + " " + r + " 0 1 0 " + (-2 * r) + " 0";
+}
+function wavePath(cx, cy, halfW, segN, amp){
+  var seg = (halfW * 2) / segN, d = "M" + (cx - halfW) + " " + cy, dir = -1;
+  for (var i = 0; i < segN; i++){
+    d += " q " + (seg / 2) + " " + (dir * amp) + " " + seg + " 0";
+    dir = -dir;
+  }
+  return d;
+}
+
+/* 顔: 段階 0 ニコニコ / 1 ちょっと不安 / 2 不安+汗 / 3 汗だく+細目 / 4 限界ー！ */
+function drawFace(st, rx, ry, t){
+  var ex = rx * 0.33, ey = CY - ry * 0.14, mw = rx * 0.3;
+  cheekL.setAttribute("cx", CX - rx * 0.52); cheekL.setAttribute("cy", CY + ry * 0.16);
+  cheekR.setAttribute("cx", CX + rx * 0.52); cheekR.setAttribute("cy", CY + ry * 0.16);
+  cheekL.setAttribute("rx", rx * 0.15); cheekL.setAttribute("ry", ry * 0.08);
+  cheekR.setAttribute("rx", rx * 0.15); cheekR.setAttribute("ry", ry * 0.08);
+  cheekL.setAttribute("opacity", st >= 3 ? "0.95" : "0.75");
+  cheekR.setAttribute("opacity", st >= 3 ? "0.95" : "0.75");
+  pupilL.style.display = "none"; pupilR.style.display = "none";
+  eyeL.setAttribute("fill", "none"); eyeR.setAttribute("fill", "none");
+  eyeL.setAttribute("stroke-width", 3.4); eyeR.setAttribute("stroke-width", 3.4);
+
+  if (st === 0){ // ニコニコ
+    eyeL.setAttribute("d", "M" + (CX - ex - 7) + " " + ey + " Q " + (CX - ex) + " " + (ey - 10) + " " + (CX - ex + 7) + " " + ey);
+    eyeR.setAttribute("d", "M" + (CX + ex - 7) + " " + ey + " Q " + (CX + ex) + " " + (ey - 10) + " " + (CX + ex + 7) + " " + ey);
+    browL.style.display = "none"; browR.style.display = "none";
+    mouth.setAttribute("d", "M" + (CX - mw * 0.55) + " " + (CY + ry * 0.14) + " Q " + CX + " " + (CY + ry * 0.36) + " " + (CX + mw * 0.55) + " " + (CY + ry * 0.14));
+    sweatG.style.display = "none";
+  } else if (st === 1){ // ちょっと不安（眉が上がる）
+    eyeL.setAttribute("d", "M" + (CX - ex) + " " + (ey - 4) + " L" + (CX - ex) + " " + (ey + 5));
+    eyeR.setAttribute("d", "M" + (CX + ex) + " " + (ey - 4) + " L" + (CX + ex) + " " + (ey + 5));
+    browL.style.display = ""; browR.style.display = "";
+    browL.setAttribute("d", "M" + (CX - ex - 7) + " " + (ey - 15) + " Q " + (CX - ex) + " " + (ey - 20) + " " + (CX - ex + 7) + " " + (ey - 14));
+    browR.setAttribute("d", "M" + (CX + ex - 7) + " " + (ey - 14) + " Q " + (CX + ex) + " " + (ey - 20) + " " + (CX + ex + 7) + " " + (ey - 15));
+    mouth.setAttribute("d", "M" + CX + " " + (CY + ry * 0.2) + " m-5 0 a5 6 0 1 0 10 0 a5 6 0 1 0 -10 0");
+    sweatG.style.display = "none";
+  } else if (st === 2){ // 不安＋汗1つ
+    eyeL.setAttribute("d", "M" + (CX - ex) + " " + (ey - 5) + " L" + (CX - ex) + " " + (ey + 6));
+    eyeR.setAttribute("d", "M" + (CX + ex) + " " + (ey - 5) + " L" + (CX + ex) + " " + (ey + 6));
+    browL.style.display = ""; browR.style.display = "";
+    browL.setAttribute("d", "M" + (CX - ex - 7) + " " + (ey - 14) + " Q " + (CX - ex) + " " + (ey - 21) + " " + (CX - ex + 7) + " " + (ey - 15));
+    browR.setAttribute("d", "M" + (CX + ex - 7) + " " + (ey - 15) + " Q " + (CX + ex) + " " + (ey - 21) + " " + (CX + ex + 7) + " " + (ey - 14));
+    mouth.setAttribute("d", wavePath(CX, CY + ry * 0.21, mw * 0.42, 3, 4));
+    sweatG.style.display = "";
+    sweatL.setAttribute("d", dropPath(CX - rx * 0.78, CY - ry * 0.52, 5.5));
+    sweatR.setAttribute("d", "");
+    sweatL2.style.display = "none"; sweatR2.style.display = "none";
+  } else if (st === 3){ // 汗だく＋目が細まる＋小波口
+    var n = Math.max(4, rx * 0.09);
+    eyeL.setAttribute("d", "M" + (CX - ex - n) + " " + ey + " Q " + (CX - ex) + " " + (ey - 3.5) + " " + (CX - ex + n) + " " + ey);
+    eyeR.setAttribute("d", "M" + (CX + ex - n) + " " + ey + " Q " + (CX + ex) + " " + (ey - 3.5) + " " + (CX + ex + n) + " " + ey);
+    browL.style.display = ""; browR.style.display = "";
+    browL.setAttribute("d", "M" + (CX - ex - 7) + " " + (ey - 12) + " Q " + (CX - ex) + " " + (ey - 22) + " " + (CX - ex + 7) + " " + (ey - 16));
+    browR.setAttribute("d", "M" + (CX + ex - 7) + " " + (ey - 16) + " Q " + (CX + ex) + " " + (ey - 22) + " " + (CX + ex + 7) + " " + (ey - 12));
+    mouth.setAttribute("d", wavePath(CX, CY + ry * 0.22, mw * 0.62, 3, 6));
+    sweatG.style.display = "";
+    sweatL.setAttribute("d", dropPath(CX - rx * 0.78, CY - ry * 0.52, 6));
+    sweatR.setAttribute("d", dropPath(CX + rx * 0.78, CY - ry * 0.58, 5));
+    sweatL2.style.display = "none"; sweatR2.style.display = "none";
+  } else { // 限界ー！（目を見開く・大きな波口・汗が飛ぶ）
+    var er = Math.max(5, rx * 0.085), pr = Math.max(2.2, rx * 0.036);
+    eyeL.setAttribute("d", circlePath(CX - ex, ey, er));
+    eyeR.setAttribute("d", circlePath(CX + ex, ey, er));
+    eyeL.setAttribute("fill", "#ffffff"); eyeR.setAttribute("fill", "#ffffff");
+    eyeL.setAttribute("stroke-width", 3); eyeR.setAttribute("stroke-width", 3);
+    var jx = Math.sin(t * 31) * 1.2, jy = Math.cos(t * 27) * 1.2;
+    pupilL.style.display = ""; pupilR.style.display = "";
+    pupilL.setAttribute("cx", CX - ex + jx); pupilL.setAttribute("cy", ey + jy); pupilL.setAttribute("r", pr);
+    pupilR.setAttribute("cx", CX + ex + jx); pupilR.setAttribute("cy", ey + jy); pupilR.setAttribute("r", pr);
+    browL.style.display = ""; browR.style.display = "";
+    browL.setAttribute("d", "M" + (CX - ex - 8) + " " + (ey - er - 9) + " Q " + (CX - ex) + " " + (ey - er - 17) + " " + (CX - ex + 8) + " " + (ey - er - 10));
+    browR.setAttribute("d", "M" + (CX + ex - 8) + " " + (ey - er - 10) + " Q " + (CX + ex) + " " + (ey - er - 17) + " " + (CX + ex + 8) + " " + (ey - er - 9));
+    mouth.setAttribute("d", wavePath(CX, CY + ry * 0.24, mw * 0.85, 5, Math.max(5, ry * 0.055)));
+    mouth.setAttribute("stroke-width", 3.8);
+    sweatG.style.display = "";
+    var off = 4 + Math.sin(t * 9) * 2.5;
+    sweatL.setAttribute("d", dropPath(CX - rx * 0.8 - off, CY - ry * 0.55, 6.2));
+    sweatR.setAttribute("d", dropPath(CX + rx * 0.8 + off, CY - ry * 0.6, 5.2));
+    sweatL2.style.display = ""; sweatR2.style.display = "";
+    sweatL2.setAttribute("d", dropPath(CX - rx * 0.97 - off * 1.6, CY - ry * 0.3, 4.2));
+    sweatR2.setAttribute("d", dropPath(CX + rx * 0.97 + off * 1.6, CY - ry * 0.34, 3.8));
+  }
+  if (st !== 4) mouth.setAttribute("stroke-width", 3.4);
+}
+
+function render(now){
+  var col = COLORS[colorIdx];
+  var t = now / 1000;
+  var fore = isForeshadow();
+  curStage = state === "flying" ? 0 : (fore ? 4 : faceStageFor(size));
+
+  // 呼吸（縦横のわずかな伸縮）
+  var br = Math.sin(t * 2.3) * 0.014 * (0.4 + size * 0.8);
+  var rx = (22 + size * 146) * (0.3 + 0.7 * spawnT) * (1 + br);
+  var ry = rx * 1.16 * (1 - br * 0.75);
+  curRx = rx;
+
+  // プルプル（大きいほど強く、限界ではさらに激しく速く。予兆中はサイズによらず最大級）
+  var amp = 0;
+  if (state === "ready" && size > 0.45){
+    amp = Math.pow((size - 0.45) / 0.55, 1.5) * 13;
+    if (curStage === 4) amp += 5.5;
+  }
+  if (fore) amp = Math.max(amp, 17);
+  tremorAmp = amp;
+  var fq = curStage === 4 ? 1.7 : 1;
+  var shX = amp ? Math.sin(t * 34 * fq) * amp * 0.6 + Math.sin(t * 47 * fq) * amp * 0.3 : 0;
+  var shY = amp ? Math.cos(t * 41 * fq) * amp * 0.45 : 0;
+
+  // 飛んでいく
+  var flyX = 0, flyY = 0, flyScale = 1;
+  if (state === "flying"){
+    var e = flyT * flyT;
+    flyY = -580 * e;
+    flyX = Math.sin(flyT * 5.2) * 26 * (1 - flyT);
+    flyScale = 1 - flyT * 0.25;
+  }
+  balloonG.setAttribute("transform", "translate(" + (shX + flyX) + "," + (shY + flyY) + ") scale(" + flyScale + ") translate(" + (-CX * (flyScale - 1) / Math.max(flyScale, 0.01)) + "," + (-CY * (flyScale - 1) / Math.max(flyScale, 0.01)) + ")");
+
+  bBody.setAttribute("rx", rx); bBody.setAttribute("ry", ry);
+  bBody.setAttribute("stroke", col.dark); bBody.setAttribute("stroke-width", 2.5);
+  // 夜は風船が光る（柔らかいグロー）
+  bGlow.setAttribute("cx", CX); bGlow.setAttribute("cy", CY);
+  bGlow.setAttribute("rx", rx * 1.5); bGlow.setAttribute("ry", ry * 1.5);
+  bGlow.setAttribute("opacity", night ? "0.9" : "0");
+  bHighlight.setAttribute("cx", CX - rx * 0.38); bHighlight.setAttribute("cy", CY - ry * 0.42);
+  bHighlight.setAttribute("rx", rx * 0.26); bHighlight.setAttribute("ry", ry * 0.36);
+  bHighlight.setAttribute("transform", "rotate(-18 " + (CX - rx * 0.38) + " " + (CY - ry * 0.42) + ")");
+  bSpec.setAttribute("cx", CX - rx * 0.3); bSpec.setAttribute("cy", CY - ry * 0.52);
+  bSpec.setAttribute("rx", rx * 0.1); bSpec.setAttribute("ry", ry * 0.15);
+  bSpec.setAttribute("transform", "rotate(-18 " + (CX - rx * 0.3) + " " + (CY - ry * 0.52) + ")");
+  var knotY = CY + ry;
+  bKnot.setAttribute("d", "M" + (CX - 8) + " " + knotY + " L" + (CX + 8) + " " + knotY + " L" + (CX + 3.5) + " " + (knotY + 11) + " L" + (CX - 3.5) + " " + (knotY + 11) + " Z");
+  bKnot.setAttribute("fill", col.dark);
+  // ヒモ（ゆらゆら）
+  var sway = Math.sin(t * 2.2) * 6 + (pressing ? Math.sin(t * 7) * 2.5 : 0);
+  var sy = knotY + 11;
+  bString.setAttribute("d", "M" + CX + " " + sy + " C " + (CX + sway) + " " + (sy + 22) + ", " + (CX - sway) + " " + (sy + 40) + ", " + (CX + sway * 0.6) + " " + (sy + 62));
+
+  drawFace(curStage, rx, ry, t);
+
+  // しぼんだ風船（割れた後）
+  if (state === "popped"){
+    var fall = Math.min(1, popT / 1.05);
+    var dy = 300 * fall * fall;
+    deflatedG.setAttribute("transform", "translate(0," + dy + ") rotate(" + (fall * 24) + " 180 250)");
+    deflatedG.setAttribute("opacity", String(1 - fall * 0.55));
+  }
+}
+
+/* ---------------- ゴム片パーティクル ---------------- */
+var shards = [];
+var lastPopShards = { count: 0, angles: [] };
+var SVGNS = "http://www.w3.org/2000/svg";
+function burstShards(){
+  var col = COLORS[colorIdx];
+  var n = 16 + Math.floor(Math.random() * 5); // 16〜20片
+  var angles = [];
+  for (var i = 0; i < n; i++){
+    var el = document.createElementNS(SVGNS, "path");
+    var s = 7 + Math.random() * 9;
+    el.setAttribute("d", "M0 0 L" + s + " " + (s * 0.3) + " L" + (s * 0.35) + " " + (s * 0.85) + " L" + (-s * 0.25) + " " + (s * 0.4) + " Z");
+    el.setAttribute("fill", i % 3 === 0 ? col.dark : col.body);
+    el.setAttribute("stroke", col.dark); el.setAttribute("stroke-width", 1);
+    shardsG.appendChild(el);
+    var ang = Math.random() * Math.PI * 2;
+    var spd = 200 + Math.random() * 330;
+    angles.push(Math.round(ang * 180 / Math.PI));
+    shards.push({
+      el: el, x: CX, y: CY,
+      vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 60,
+      rot: Math.random() * 360, vr: (Math.random() * 720 - 360),
+      life: 0
+    });
+  }
+  lastPopShards = { count: n, angles: angles };
+}
+function updateShards(dt){
+  for (var i = shards.length - 1; i >= 0; i--){
+    var p = shards[i];
+    p.life += dt;
+    if (p.life > 1.15){
+      p.el.remove();
+      shards.splice(i, 1);
+      continue;
+    }
+    p.vy += 950 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.rot += p.vr * dt;
+    var op = p.life > 0.8 ? Math.max(0, 1 - (p.life - 0.8) / 0.35) : 1;
+    p.el.setAttribute("transform", "translate(" + p.x + "," + p.y + ") rotate(" + p.rot + ")");
+    p.el.setAttribute("opacity", String(op));
+  }
+}
+
+/* ---------------- 紙吹雪 ---------------- */
+var CONFETTI_COLORS = ["#ef5350","#42a5f5","#ffca28","#66bb6a","#ab47bc","#ffa726","#26c6da"];
+function burstConfetti(){
+  var rect = stage.getBoundingClientRect();
+  var cx = rect.width / 2, cy = rect.height * 0.42;
+  for (var i = 0; i < 72; i++){
+    var el = document.createElement("div");
+    el.className = "confetti";
+    var sz = 6 + Math.random() * 7;
+    el.style.width = sz + "px";
+    el.style.height = (sz * (0.5 + Math.random() * 0.8)) + "px";
+    el.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+    el.style.left = cx + "px"; el.style.top = cy + "px";
+    stage.appendChild(el);
+    var ang = Math.random() * Math.PI * 2;
+    var dist = 70 + Math.random() * 230;
+    var dx = Math.cos(ang) * dist;
+    var dy = Math.sin(ang) * dist * 0.6 + 200 + Math.random() * 140;
+    var rot = (Math.random() * 720 - 360) + "deg";
+    var anim = el.animate([
+      { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
+      { transform: "translate(" + (dx * 0.7) + "px," + (dy * 0.35 - 70) + "px) rotate(" + rot + ")", opacity: 1, offset: 0.35 },
+      { transform: "translate(" + dx + "px," + dy + "px) rotate(" + rot + ")", opacity: 0.9 }
+    ], { duration: 950 + Math.random() * 650, easing: "cubic-bezier(.17,.67,.35,1)" });
+    (function(el, anim){
+      anim.onfinish = function(){ el.remove(); };
+      setTimeout(function(){ if (el.parentNode) el.remove(); }, 2200);
+    })(el, anim);
+  }
+}
+
+/* ---------------- ラウンド制御 ---------------- */
+function newRound(){
+  var prev = colorIdx;
+  do { colorIdx = Math.floor(Math.random() * COLORS.length); } while (colorIdx === prev);
+  var col = COLORS[colorIdx];
+  stopLight.setAttribute("stop-color", col.light);
+  stopBody.setAttribute("stop-color", col.body);
+  stopDark.setAttribute("stop-color", col.dark);
+  glowStop1.setAttribute("stop-color", col.light);
+  glowStop2.setAttribute("stop-color", col.body);
+  size = START_SIZE;
+  drawPopAt();
+  spawnT = 0; flyT = 0; popT = 0;
+  pressing = false;
+  state = "ready";
+  lastMsgStage = -1;
+  balloonG.style.display = "";
+  deflatedG.style.display = "none";
+  setMsg("ふうせん、ふくらまそう！");
+}
+function doPop(){
+  state = "popped";
+  pressing = false;
+  stopInflateSound();
+  popSound();
+  burstShards();
+  burstConfetti();
+  balloonG.style.display = "none";
+  var col = COLORS[colorIdx];
+  deflatedBody.setAttribute("d",
+    "M138 246 q10 -14 26 -8 q4 -12 18 -10 q14 -8 24 2 q14 -2 18 10 q12 6 4 16 q6 12 -8 14 q-2 12 -18 10 q-8 10 -22 4 q-14 6 -24 -4 q-14 2 -16 -10 q-12 -8 -2 -16 Z");
+  deflatedBody.setAttribute("fill", col.body);
+  deflatedBody.setAttribute("stroke", col.dark); deflatedBody.setAttribute("stroke-width", 2.5);
+  deflatedString.setAttribute("d", "M182 282 q6 16 -4 30 q-8 12 2 26");
+  deflatedG.style.display = "";
+  deflatedG.setAttribute("opacity", "1");
+  popT = 0;
+  setMsg("<span class='danger'>パーン！</span> つぎ いこう");
+  setTimeout(function(){ if (state === "popped") newRound(); }, 2100);
+}
+function doFlyAway(){
+  var gained = starsFor(size);
+  var before = stars;
+  stars += gained;
+  starCountEl.textContent = stars;
+  starPill.classList.remove("bump"); void starPill.offsetWidth; starPill.classList.add("bump");
+  awardEl.textContent = "⭐".repeat(gained);
+  awardEl.classList.remove("show"); void awardEl.offsetWidth; awardEl.classList.add("show");
+  state = "flying";
+  flyT = 0;
+  flySound();
+  sparkleSound(gained);
+  setMsg("<span class='yay'>やったね！</span> とんでいったよ");
+  if (Math.floor(stars / 10) > Math.floor(before / 10)){
+    var rb = $("rainbow");
+    rb.classList.remove("show"); void rb.offsetWidth; rb.classList.add("show");
+    rainbowSound();
+  }
+  setTimeout(function(){ if (state === "flying") newRound(); }, 2000);
+}
+
+/* ---------------- 押す/離す ---------------- */
+function startPress(){
+  ensureAudio();
+  if (state !== "ready" || pressing) return;
+  pressing = true;
+  startInflateSound();
+  squeakTimer = 0.4 + Math.random() * 0.5;
+}
+function endPress(){
+  if (!pressing) return;
+  pressing = false;
+  stopInflateSound();
+  if (state !== "ready") return;
+  if (size > FLY_MIN){
+    doFlyAway();
+  }
+}
+document.addEventListener("pointerdown", function(ev){
+  if (!started) return; // タイトル画面の間は本編を押さない
+  if (ev.target === $("muteBtn")) return;
+  if (activePointer !== null) return;
+  activePointer = ev.pointerId;
+  startPress();
+});
+function releasePointer(ev){
+  if (activePointer !== null && ev.pointerId !== activePointer) return;
+  activePointer = null;
+  endPress();
+}
+document.addEventListener("pointerup", releasePointer);
+document.addEventListener("pointercancel", releasePointer);
+document.addEventListener("contextmenu", function(ev){ ev.preventDefault(); });
+
+/* ---------------- タイトル画面 ---------------- */
+var titleEl = $("title-screen");
+function startGame(){
+  if (!titleEl || titleEl.classList.contains("hide")) return;
+  started = true;
+  ensureAudio();
+  titleEl.classList.add("hide");
+  setTimeout(function(){ titleEl.style.display = "none"; }, 500);
+}
+var bubbleField = $("bubble-field");
+var startBubble = $("startBubble");
+function placeBubble(){
+  if (!bubbleField || !startBubble) return;
+  var W = bubbleField.clientWidth, H = bubbleField.clientHeight;
+  if (W < 140 || H < 140) return;
+  var d = Math.round(Math.min(Math.max(W * 0.58, 180), 260));
+  startBubble.style.setProperty("--bs", d + "px");
+  startBubble.style.setProperty("--tilt", (Math.random() * 14 - 7).toFixed(1) + "deg");
+  startBubble.style.left = Math.round(W / 2 - d / 2 + (Math.random() * 36 - 18)) + "px";
+  startBubble.style.top = Math.round(H * 0.42 - d / 2) + "px";
+}
+placeBubble();
+window.addEventListener("resize", function(){ if (titleEl && !titleEl.classList.contains("hide")) placeBubble(); });
+startBubble.addEventListener("click", function(){
+  if (startBubble.classList.contains("pop")) return;
+  startBubble.classList.add("pop");
+  ensureAudio();
+  decoPopSound();
+  setTimeout(startGame, 200);
+});
+/* 飾りの泡: タップで割れるだけ、割れたら下から補充 */
+var decoField = $("deco-field");
+var DECO_TARGET = 10;
+function spawnDeco(rise){
+  if (!decoField || !titleEl || titleEl.classList.contains("hide")) return;
+  var W = decoField.clientWidth, H = decoField.clientHeight;
+  if (W < 60 || H < 60) return;
+  var d = Math.round(24 + Math.random() * 66);
+  var el = document.createElement("div");
+  el.className = "deco";
+  el.style.width = d + "px"; el.style.height = d + "px";
+  el.style.left = Math.round(Math.random() * Math.max(1, W - d)) + "px";
+  var targetY = Math.round(H * 0.06 + Math.random() * Math.max(1, H * 0.9 - d));
+  el.style.animationDuration = (4 + Math.random() * 3.5).toFixed(2) + "s";
+  el.style.animationDelay = (-Math.random() * 4).toFixed(2) + "s";
+  if (rise){
+    el.style.top = (H + 8) + "px";
+    decoField.appendChild(el);
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      el.style.transition = "top 3s cubic-bezier(.22,.61,.36,1)";
+      el.style.top = targetY + "px";
+      setTimeout(function(){ el.style.transition = ""; }, 3100);
+    }); });
+  } else {
+    el.style.top = targetY + "px";
+    decoField.appendChild(el);
+  }
+  el.addEventListener("click", function(){
+    if (el.classList.contains("pop")) return;
+    el.classList.add("pop");
+    ensureAudio();
+    decoPopSound();
+    setTimeout(function(){ el.remove(); }, 180);
+    setTimeout(function(){ spawnDeco(true); }, 2400 + Math.random() * 2200);
+  });
+}
+if (decoField) for (var i = 0; i < DECO_TARGET; i++) spawnDeco(false);
+
+/* ---------------- メインループ ---------------- */
+var lastNow = performance.now();
+function loop(now){
+  var dt = Math.min(0.05, (now - lastNow) / 1000);
+  lastNow = now;
+  if (spawnT < 1) spawnT = Math.min(1, spawnT + dt * 2.4);
+  if (state === "flying") flyT = Math.min(1, flyT + dt / 1.7);
+  if (state === "popped") popT += dt;
+  updateShards(dt);
+  if (pressing && state === "ready"){
+    size = Math.min(1, size + GROW_RATE * dt);
+    if (inflateNodes) inflateNodes.bp.frequency.value = 500 + size * 800;
+    squeakTimer -= dt;
+    if (squeakTimer <= 0){ squeak(); squeakTimer = 0.7 + Math.random() * 0.8; }
+    var st = effectiveStage();
+    if (st !== lastMsgStage){
+      lastMsgStage = st;
+      if (st === 3) setMsg("<span class='danger'>ドキドキ…</span>");
+      else if (st === 4) setMsg("<span class='danger'>げ、げんかい…！？</span>");
+    }
+    if (size >= 1 || size >= popAt) doPop();
+  }
+  render(now);
+  requestAnimationFrame(loop);
+}
+newRound();
+spawnT = 1; // 最初はすぐ表示
+requestAnimationFrame(loop);
+
+/* ---------------- テスト用フック ---------------- */
+window.BL = {
+  get size(){ return size; },
+  get state(){ return state; },
+  get stars(){ return stars; },
+  get popAt(){ return popAt; },
+  get stage(){ return curStage; },
+  get rx(){ return curRx; },
+  get tremor(){ return tremorAmp; },
+  get started(){ return started; },
+  get night(){ return night; },
+  get foreshadow(){ return isForeshadow(); },
+  toggleNight: function(){ setNight(!night); },
+  get shards(){ return lastPopShards; },
+  get liveShards(){ return shards.length; },
+  press: function(){ startPress(); },
+  release: function(){ endPress(); },
+  setPopAt: function(v){ popAt = Math.max(0.05, Math.min(1, v)); },
+  setSize: function(v){ size = Math.max(0.05, Math.min(1, v)); }
+};
+})();
+</script>
+
+<!-- kids-games: ポータルへもどるボタン -->
+<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
+</body>
+</html>

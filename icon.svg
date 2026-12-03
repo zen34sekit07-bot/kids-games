@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect x="8" y="8" width="496" height="496" rx="110" fill="#e8f7ff"/>
+  <rect x="8" y="8" width="496" height="496" rx="110" fill="none" stroke="#4db2f0" stroke-width="16"/>
+  <!-- つなげてパズル: みどりの丸＋しろい道 -->
+  <circle cx="148" cy="148" r="96" fill="#66bb6a"/>
+  <path d="M84 196 Q148 196 148 148 Q148 108 196 100" fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round"/>
+  <!-- おえかきレール: オレンジの丸＋線路 -->
+  <circle cx="364" cy="148" r="96" fill="#ffa726"/>
+  <path d="M308 196 L420 100" stroke="#ffffff" stroke-width="16" stroke-linecap="round"/>
+  <path d="M322 204 L300 182 M348 182 L326 160 M374 160 L352 138 M400 138 L378 116" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+  <!-- ピカピカおそうじ: あおい丸＋あわ -->
+  <circle cx="148" cy="364" r="96" fill="#42a5f5"/>
+  <circle cx="118" cy="338" r="30" fill="#ffffff"/>
+  <circle cx="168" cy="322" r="20" fill="#ffffff" opacity="0.85"/>
+  <circle cx="176" cy="368" r="24" fill="#ffffff" opacity="0.7"/>
+  <circle cx="120" cy="384" r="16" fill="#ffffff" opacity="0.9"/>
+  <!-- ドキドキふうせん: あかい丸＋ふうせん -->
+  <circle cx="364" cy="364" r="96" fill="#ef5350"/>
+  <ellipse cx="364" cy="338" rx="42" ry="52" fill="#ffffff"/>
+  <path d="M364 392 L356 404 L372 404 Z" fill="#ffffff"/>
+  <path d="M364 404 Q352 424 364 436 Q376 448 364 460" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+</svg>
