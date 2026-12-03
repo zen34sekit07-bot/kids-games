@@ -1631,7 +1631,7 @@ function inside(spec,x,y){
 
 /* ---------- グリッド状態 ---------- */
 const CELL = 16, COLS = 25, ROWS = 42;
-const MUD_FILLS = ["#795548","#6d4c41","#8d6e63","#5d4037","#4e342e","#a1887f"];
+const MUD_FILLS = ["#7b4b2a","#8a5a33","#6e4525","#96683c","#835c36","#a5713f"];
 /* カテゴリ: 前半20種=のりもの / 後半20種=どうぶつ */
 const CATS = [
   { id:"vehicle", name:"のりもの", emoji:"🚗", from:0, to:19 },
@@ -1670,16 +1670,27 @@ function buildTarget(idx, showIntro){
     const cell = { cx, cy, gc: c, gr: r,
       rx: 200 + (cx - 200)*curScale, ry: pivotY + (cy - pivotY)*curScale,
       mud: (rand()<0.12 ? 0.5+rand()*0.2 : 0.72+rand()*0.28), foam: 0 };
-    /* 泥レイヤー（質感: 大小の泥はね＋斑点）— canvas描画用データとして保持 */
+    /* 泥レイヤー（質感: 濡れた泥の不規則な塊＋飛び散り＋ツヤ）— canvas描画用データとして保持 */
     cell.mudBlobs = [];
     for(let i=0;i<3;i++){
+      const pts = [];
+      for(let k=0;k<8;k++) pts.push(0.72 + rand()*0.52); /* 輪郭の半径ゆらぎ（真円にしない） */
       cell.mudBlobs.push({ dx:(rand()-0.5)*9, dy:(rand()-0.5)*9,
         r: i===0 ? 9.5 : 5.5+rand()*3.5,
+        rot: rand()*Math.PI, pts,
         fill: MUD_FILLS[Math.floor(rand()*MUD_FILLS.length)] });
     }
+    /* 泥はね（塊の周りに飛び散った小さな点） */
+    cell.splats = [];
+    for(let i=0;i<5;i++){
+      const a = rand()*Math.PI*2, d = 7 + rand()*10;
+      cell.splats.push({ dx:Math.cos(a)*d, dy:Math.sin(a)*d*0.8,
+        r:0.8 + rand()*1.5,
+        fill: MUD_FILLS[Math.floor(rand()*MUD_FILLS.length)], op:0.45 + rand()*0.4 });
+    }
     cell.specks = [
-      { dx:(rand()-0.5)*10, dy:(rand()-0.5)*10, r:1.4+rand()*1.4, fill:"#3e2723", op:0.55 },
-      { dx:(rand()-0.5)*12, dy:(rand()-0.5)*12, r:1+rand(), fill:"#d7ccc8", op:0.5 }
+      { dx:(rand()-0.5)*10, dy:(rand()-0.5)*10, r:1.4+rand()*1.4, fill:"#4a2e1b", op:0.35 },
+      { dx:(rand()-0.5)*12, dy:(rand()-0.5)*12, r:1+rand(), fill:"#caa27e", op:0.5 }
     ];
     /* 泡レイヤー（つやのある泡クラスター）— canvas描画用データとして保持 */
     cell.pulseDur = 0.65 + rand()*0.8;
@@ -2035,6 +2046,21 @@ function drawHose(){
    描いていたのを、1枚のcanvasへの一括描画に置き換えた（ノード数と再描画を削減）。
    見た目のパラメータ（泡クラスターの形・脈動・小泡のポップ）は従来どおり。 */
 const TAU = Math.PI*2;
+/* 不規則な輪郭の泥の塊を描くパス（頂点の半径ゆらぎ pts で真円にしない） */
+function mudBlobPath(ctx, x, y, r, rot, pts){
+  const n = pts.length, P = [];
+  for(let k=0;k<n;k++){
+    const a = rot + k/n*TAU, rr = r*pts[k];
+    P.push([x + Math.cos(a)*rr, y + Math.sin(a)*rr*0.92]);
+  }
+  ctx.beginPath();
+  ctx.moveTo((P[0][0]+P[n-1][0])/2, (P[0][1]+P[n-1][1])/2);
+  for(let k=0;k<n;k++){
+    const p = P[k], q = P[(k+1)%n];
+    ctx.quadraticCurveTo(p[0], p[1], (p[0]+q[0])/2, (p[1]+q[1])/2);
+  }
+  ctx.closePath();
+}
 function drawCanvas(now){
   if(titleEl && !titleEl.classList.contains("hide")) return; /* タイトル表示中は裏を描かない */
   const w = cv.clientWidth, h = cv.clientHeight;
@@ -2050,10 +2076,24 @@ function drawCanvas(now){
     if(cell.mud > 0.02){
       const ms = (0.45 + 0.55*cell.mud) * cs;
       ctx.globalAlpha = cell.mud;
-      ctx.strokeStyle = "rgba(62,39,35,.25)"; ctx.lineWidth = 0.6*cs;
       for(const b of cell.mudBlobs){
+        const bx = cell.rx + b.dx*cs, by = cell.ry + b.dy*cs, br = b.r*ms;
         ctx.fillStyle = b.fill;
-        ctx.beginPath(); ctx.arc(cell.rx + b.dx*cs, cell.ry + b.dy*cs, b.r*ms, 0, TAU); ctx.fill(); ctx.stroke();
+        mudBlobPath(ctx, bx, by, br, b.rot, b.pts); ctx.fill();
+        /* 濡れたツヤ（左上に柔らかい光沢） */
+        ctx.save();
+        ctx.translate(bx - br*0.32, by - br*0.38); ctx.rotate(-0.35);
+        ctx.globalAlpha = cell.mud * 0.20;
+        ctx.fillStyle = "#ffedd5";
+        ctx.beginPath(); ctx.ellipse(0, 0, br*0.46, br*0.22, 0, 0, TAU); ctx.fill();
+        ctx.restore();
+        ctx.globalAlpha = cell.mud;
+      }
+      /* 泥はね */
+      for(const s of cell.splats){
+        ctx.globalAlpha = cell.mud * s.op;
+        ctx.fillStyle = s.fill;
+        ctx.beginPath(); ctx.arc(cell.rx + s.dx*cs, cell.ry + s.dy*cs, s.r*cs, 0, TAU); ctx.fill();
       }
       for(const sp of cell.specks){
         ctx.globalAlpha = cell.mud * sp.op;
@@ -2206,11 +2246,11 @@ function spawnPart(kind, x, y, muddy){
   const P = { kind, x, y, life:0 };
   if(kind==="flow"){ /* 流れ落ちる泡・汚れ水 */
     P.r = 3 + Math.random()*3.6;
-    P.fill = muddy ? "#a1887f" : "#ffffff";
+    P.fill = muddy ? "#9c6b40" : "#ffffff";
     P.vx = (Math.random()-0.5)*22; P.vy = 130+Math.random()*110; P.max = 0.55;
   } else if(kind==="drop"){
     P.r = 2.2 + Math.random()*2.4;
-    P.fill = muddy ? "#8d6e63" : "#4fc3f7";
+    P.fill = muddy ? "#7b4b2a" : "#4fc3f7";
     P.vx = (Math.random()-0.5)*36; P.vy = 60+Math.random()*80; P.max = 0.8;
   } else if(kind==="foamP"){
     P.r = 2.8 + Math.random()*3;

@@ -85,6 +85,11 @@
     from { transform:translateX(-45vw); }
     to   { transform:translateX(115vw); }
   }
+  .title-credit {
+    position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); left:0; right:0; z-index:2;
+    text-align:center; font-size:12px; color:#fff; font-weight:600;
+    text-shadow:0 1px 4px rgba(15,65,125,.95), 0 0 7px rgba(15,65,125,.5); letter-spacing:.06em;
+  }
   .title-inner { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; padding:9vh 8px 0; }
   .big-title {
     margin:0; font-weight:900; white-space:nowrap; line-height:1.15;
@@ -180,6 +185,7 @@
   <div id="bubble-field" role="group" aria-label="ふうせんをタップしてスタート">
     <button class="bubble" id="startBubble" aria-label="ふうせんでスタート" style="animation-duration:5.6s; animation-delay:-1.2s;"><span class="bic">🎈</span></button>
   </div>
+  <div class="title-credit">製作:Studio KSMRS</div>
 </div>
 
 <div id="app">
