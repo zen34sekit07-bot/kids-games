@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>ピカピカおそうじ</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -13,7 +13,7 @@
     min-height:100vh; height:100dvh; color:#37474f; user-select:none; -webkit-user-select:none;
     display:flex; flex-direction:column; align-items:center;
   }
-  #app { width:100%; max-width:430px; padding:8px 10px 10px; height:100%; display:flex; flex-direction:column; align-items:center; }
+  #app { width:100%; max-width:430px; padding:8px 10px calc(10px + env(safe-area-inset-bottom, 0px)); height:100%; display:flex; flex-direction:column; align-items:center; }
   header { width:100%; display:flex; align-items:center; gap:8px; position:relative; }
   #title {
     font-size:11px; font-weight:900; letter-spacing:.02em; color:#0277bd; line-height:1.2;
@@ -164,7 +164,7 @@
     animation:hintWave 1.5s ease-in-out infinite;
   }
   @keyframes hintWave { 0%, 55%, 100% { transform:translateY(0); } 27% { transform:translateY(-9px); } }
-  #bubble-field { position:absolute; left:0; right:0; top:26%; bottom:3%; z-index:2; display:flex; flex-direction:column; align-items:center; }
+  #bubble-field { position:absolute; left:0; right:0; top:26%; bottom:calc(3% + env(safe-area-inset-bottom, 0px)); z-index:2; display:flex; flex-direction:column; align-items:center; }
   #deco-field { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden; }
   .bubble {
     position:absolute; width:var(--bs, 210px); height:var(--bs, 210px); border-radius:50%; border:none; cursor:pointer;
