@@ -42,8 +42,9 @@
   #meterFill.clean { background:linear-gradient(90deg,#fff59d,#ffd54f); }
   #meterStar { font-size:17px; filter:grayscale(1); opacity:.45; transition:all .3s; }
   #meterStar.on { filter:none; opacity:1; transform:scale(1.3) rotate(15deg); }
-  #muteBtn { width:40px; height:40px; border-radius:50%; border:3px solid #ffffff; background:#fff;
-    font-size:21px; box-shadow:0 2px 6px rgba(0,0,0,.12); cursor:pointer; flex:none; font-size:18px; }
+  /* おとは大人の操作なので、遊びのボタンより一段小さく・薄くする */
+  #muteBtn { width:32px; height:32px; border-radius:50%; border:2px solid rgba(255,255,255,.85); background:rgba(255,255,255,.82);
+    box-shadow:0 1px 4px rgba(0,0,0,.10); cursor:pointer; flex:none; font-size:15px; opacity:.8; }
   #msg { margin-top:6px; font-size:16px; font-weight:900; color:#455a64; text-align:center; min-height:23px; }
   #stage { position:relative; width:100%; flex:1; min-height:0; margin-top:4px; border-radius:22px; overflow:hidden;
     box-shadow:0 6px 18px rgba(2,119,189,.18); border:3px solid #ffffff; background:#b3e5fc; }
@@ -496,6 +497,11 @@
         <polygon id="gunGrip" points="34,6 50,4 57,38 43,43" fill="url(#gunBodyFoamT)" stroke="rgba(21,101,192,.30)" stroke-width="2"/>
         <path d="M40 16 l13 -1 M43 26 l12 -1" stroke="rgba(84,110,122,.45)" stroke-width="2.4" stroke-linecap="round"/>
         <rect x="43" y="41" width="13" height="9" rx="3" fill="url(#metalGT)"/>
+      </g>
+      <g id="guideG" style="display:none" pointer-events="none">
+        <path id="guidePath" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 15" opacity="0"/>
+        <circle id="guideRing" r="30" fill="none" stroke="#ffca28" stroke-width="6" opacity="0"/>
+        <text id="guideHand" font-size="50" text-anchor="middle" dominant-baseline="central" stroke="rgba(255,255,255,.9)" stroke-width="7" style="paint-order:stroke" opacity="0">&#128070;</text>
       </g>
     </svg>
     <div id="fxLayer"></div>
@@ -2132,6 +2138,26 @@ function drawCanvas(now){
       }
     }
   }
+  /* 残り箇所のヒント: 半分以上進んだら、まだ終わっていないセルをやさしく
+     光らせて「あと少し」の場所を教える（達成の数え方・条件は変えない） */
+  if(phase==="foam" || phase==="wash"){
+    const pctNow = phase==="foam" ? foamPct : cleanPct;
+    if(pctNow >= 55 && pctNow < 100){
+      for(const cell of cells){
+        const left = phase==="foam" ? cell.foam < COVER_MIN
+                                    : !(cell.foam <= CLEAN_MAX && cell.mud <= CLEAN_MAX);
+        if(!left) continue;
+        const pulse = 0.5 + 0.5*Math.sin(t*3 + cell.pulseOff);
+        ctx.globalAlpha = 0.16 + 0.20*pulse;
+        ctx.strokeStyle = "#ffd54f"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(cell.rx, cell.ry, (11 + 2.5*pulse)*cs, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = 0.14 + 0.16*pulse;
+        ctx.fillStyle = "#fff59d";
+        ctx.beginPath(); ctx.arc(cell.rx, cell.ry, 3.4*cs, 0, TAU); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
   /* パーティクル */
   for(const P of parts){
     if(P.kind==="jet"){
@@ -2274,7 +2300,7 @@ function spawnRing(x, y){
 let lastVibe = 0;
 function applyFoam(x, y, s){
   if(phase!=="foam") return;
-  const R = 68; let touched = [];   /* 着弾エリアはケチらず広めに（ノズル先端中心） */
+  const R = 84; let touched = [];   /* 着弾エリアはケチらず広めに（ノズル先端中心）。縁の残りを減らすため広めに取る */
   for(const cell of cells){
     const d = Math.hypot(cell.rx-x, cell.ry-y);
     if(d > R) continue;
@@ -2303,7 +2329,7 @@ function applyFoam(x, y, s){
 }
 function applyShower(x, y, s){
   if(phase!=="wash") return;
-  const R = 88; let touched = [], mudSum = 0, mudN = 0, washed = 0;
+  const R = 104; let touched = [], mudSum = 0, mudN = 0, washed = 0;
   for(const cell of cells){
     const d = Math.hypot(cell.rx-x, cell.ry-y);
     if(d > R) continue;
@@ -2338,12 +2364,12 @@ function toVB(e){
 sceneTop.addEventListener("pointerdown", e=>{
   Snd.init();
   const p = toVB(e);
-  if(Math.hypot(p.x - 46, p.y - 42) < 48){ flipNight(); e.preventDefault(); return; }
   pointer.down = true; pointer.x = p.x; pointer.y = p.y;
   try{ sceneTop.setPointerCapture(e.pointerId); }catch(err){}
   if((phase==="foam" || phase==="wash") && gun.state==="stand"){
     if(Math.hypot(p.x-gun.x, p.y-gun.y) < 118){
       gun.state = "held";
+      guideSeen = true;   /* 一度つかめたら、初回ガイドはもう出さない */
       Snd.pop(0.07, 320);
       renderGun();
     }
@@ -2361,6 +2387,56 @@ function pointerEnd(){
 }
 sceneTop.addEventListener("pointerup", pointerEnd);
 sceneTop.addEventListener("pointercancel", pointerEnd);
+
+/* ---------- 初回ガイド（ガンの持ち方を絵と動きで見せる） ----------
+   文字が読めない子向け: まずガンの場所でタップの合図（輪の波紋＋手）、
+   つぎに対象の上をジグザグになぞる動きを見せる。ループ再生し、
+   一度ガンをつかめたら（guideSeen）このセッションでは二度と出さない。 */
+let guideSeen = false;
+let guideT = 0;
+const guideG = $("guideG"), guidePath = $("guidePath"),
+      guideRing = $("guideRing"), guideHand = $("guideHand");
+function guideWaypoints(){
+  const s = standPos();
+  const top = TARGET_DY + 118;
+  return [ { x:s.x, y:s.y - 8 },
+           { x:148, y:top }, { x:258, y:top - 26 }, { x:166, y:top + 92 }, { x:264, y:top + 72 },
+           { x:s.x, y:s.y - 8 } ];
+}
+function guideActiveNow(){
+  return !guideSeen && phase==="foam" && gun.state==="stand" &&
+         (!titleEl || titleEl.classList.contains("hide"));
+}
+function updateGuide(dt){
+  const show = guideActiveNow();
+  guideG.style.display = show ? "" : "none";
+  if(!show){ guideT = 0; return; }
+  guideT += dt;
+  const pts = guideWaypoints();
+  guidePath.setAttribute("d", pts.map((p,i)=> (i ? "L" : "M") + Math.round(p.x) + " " + Math.round(p.y)).join(" "));
+  const TAP = 0.85, SEG = 0.62;
+  const cycle = TAP + SEG * (pts.length - 1);
+  const tt = guideT % cycle;
+  let hx, hy;
+  if(tt < TAP){
+    hx = pts[0].x; hy = pts[0].y;
+    const k = tt / TAP;
+    guideRing.setAttribute("cx", pts[0].x); guideRing.setAttribute("cy", pts[0].y);
+    guideRing.setAttribute("r", (24 + 18*k).toFixed(1));
+    guideRing.setAttribute("opacity", (0.9*(1-k)).toFixed(2));
+    guidePath.setAttribute("opacity", "0.15");
+  } else {
+    guideRing.setAttribute("opacity", "0");
+    guidePath.setAttribute("opacity", (0.34 + 0.12*Math.sin(guideT*4)).toFixed(2));
+    const u = (tt - TAP) / SEG;
+    const i = Math.min(pts.length - 2, Math.floor(u));
+    const f0 = u - i, f = f0*f0*(3 - 2*f0);
+    hx = lerp(pts[i].x, pts[i+1].x, f); hy = lerp(pts[i].y, pts[i+1].y, f);
+  }
+  guideHand.setAttribute("x", hx.toFixed(0));
+  guideHand.setAttribute("y", (hy - 4).toFixed(0));
+  guideHand.setAttribute("opacity", "1");
+}
 
 /* ---------- メインループ ---------- */
 let lastT = performance.now(), spraying = false;
@@ -2400,6 +2476,7 @@ function frame(now){
   gunPrevX = gun.x;
   renderGun();
   stepHose(dt); drawHose();
+  updateGuide(dt);
   /* 噴射 */
   const wantSpray = gun.state==="held" && pointer.down && (phase==="foam" || phase==="wash");
   if(wantSpray){

@@ -26,8 +26,9 @@
     font-size:19px; font-weight:900; color:#f9a825; }
   #starPill.bump { animation:bump .45s ease; }
   @keyframes bump { 0%{transform:scale(1)} 40%{transform:scale(1.25) rotate(-4deg)} 100%{transform:scale(1)} }
-  #muteBtn { width:46px; height:46px; border-radius:50%; border:3px solid #ffffff; background:#fff;
-    font-size:21px; box-shadow:0 2px 6px rgba(0,0,0,.12); cursor:pointer; flex:none; }
+  /* おとは大人の操作なので、遊びの要素より一段小さく・薄くする */
+  #muteBtn { width:34px; height:34px; border-radius:50%; border:2px solid rgba(255,255,255,.85); background:rgba(255,255,255,.82);
+    font-size:16px; box-shadow:0 1px 4px rgba(0,0,0,.10); cursor:pointer; flex:none; opacity:.85; }
   #msg { margin-top:8px; font-size:21px; font-weight:900; color:#455a64; text-align:center; min-height:30px; }
   #msg .danger { color:#e53935; }
   #msg .yay { color:#fb8c00; }
@@ -54,7 +55,7 @@
     100% { transform:translateX(-50%) scale(1); opacity:0; }
   }
   .confetti { position:absolute; border-radius:2px; pointer-events:none; }
-  #sunMoonG { cursor:pointer; }
+  /* 太陽/月は飾り（タップ切替は誤操作の元になるため廃止。既定は昼のまま） */
   .star { animation:twinkle 2.4s ease-in-out infinite; }
   @keyframes twinkle { 0%,100% { opacity:.3; } 50% { opacity:1; } }
   #hint { margin-top:10px; font-size:20px; font-weight:900; color:#546e7a; text-align:center; }
@@ -88,6 +89,12 @@
   .title-credit {
     position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); left:0; right:0; z-index:2;
     text-align:center; font-size:12px; color:#fff; font-weight:600;
+    text-shadow:0 1px 4px rgba(15,65,125,.95), 0 0 7px rgba(15,65,125,.5); letter-spacing:.06em;
+  }
+  /* 割れる音が出ることを、遊ぶ前に小さく伝える（演出自体は変えない） */
+  .title-sound-note {
+    position:absolute; bottom:calc(42px + env(safe-area-inset-bottom, 0px)); left:0; right:0; z-index:2;
+    text-align:center; font-size:14px; font-weight:700; color:#ffffff; opacity:.94;
     text-shadow:0 1px 4px rgba(15,65,125,.95), 0 0 7px rgba(15,65,125,.5); letter-spacing:.06em;
   }
   .title-inner { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; padding:9vh 8px 0; }
@@ -155,7 +162,7 @@
     100% { transform:scale(1.75); opacity:0; }
   }
   .deco {
-    position:absolute; border-radius:50%; pointer-events:auto; cursor:pointer;
+    position:absolute; border-radius:50%; pointer-events:none;
     background:
       radial-gradient(circle at 33% 27%, rgba(255,255,255,.9) 0%, rgba(255,255,255,.34) 18%, rgba(255,255,255,0) 44%),
       radial-gradient(circle at 50% 50%, rgba(190,230,255,.13) 52%, rgba(150,205,255,.24) 80%, rgba(255,255,255,.5) 95%, rgba(170,215,255,.55) 100%);
@@ -185,6 +192,7 @@
   <div id="bubble-field" role="group" aria-label="ふうせんをタップしてスタート">
     <button class="bubble" id="startBubble" aria-label="ふうせんでスタート" style="animation-duration:5.6s; animation-delay:-1.2s;"><span class="bic">🎈</span></button>
   </div>
+  <div class="title-sound-note" aria-hidden="true">&#128266; おとが でるよ</div>
   <div class="title-credit">製作:Studio KSMRS</div>
 </div>
 
@@ -463,13 +471,9 @@ function setNight(n){
   hillFront.setAttribute("fill", night ? "#38567d" : "#66bb6a");
   stage.style.background = night ? "#2e3d66" : "#aee3fb";
 }
-sunMoonG.addEventListener("pointerdown", function(ev){
-  ev.stopPropagation(); // 膨らませる操作にしない
-  ensureAudio();
-  setNight(!night);
-  if (night) tone(1175, 880, 0.18, "sine", 0.06);
-  else tone(880, 1175, 0.18, "sine", 0.06);
-});
+/* 太陽タップでの昼/夜切替は遊び画面から外した（誤操作で画面が暗くなり、
+   戻し方が分からなくなるため）。見た目の既定は昼のまま維持する。
+   setNight 自体はテスト用フック（BB.toggleNight）からのみ使う */
 
 /* ---------------- 描画 ---------------- */
 var CX = 180, CY = 212;
@@ -830,7 +834,7 @@ startBubble.addEventListener("click", function(){
   decoPopSound();
   setTimeout(startGame, 200);
 });
-/* 飾りの泡: タップで割れるだけ、割れたら下から補充 */
+/* 飾りの泡: ただようだけの飾り。タップでは割れない（スタートの泡と紛らわしいため） */
 var decoField = $("deco-field");
 var DECO_TARGET = 10;
 function spawnDeco(rise){
@@ -857,14 +861,6 @@ function spawnDeco(rise){
     el.style.top = targetY + "px";
     decoField.appendChild(el);
   }
-  el.addEventListener("click", function(){
-    if (el.classList.contains("pop")) return;
-    el.classList.add("pop");
-    ensureAudio();
-    decoPopSound();
-    setTimeout(function(){ el.remove(); }, 180);
-    setTimeout(function(){ spawnDeco(true); }, 2400 + Math.random() * 2200);
-  });
 }
 if (decoField) for (var i = 0; i < DECO_TARGET; i++) spawnDeco(false);
 

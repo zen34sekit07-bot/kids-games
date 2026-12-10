@@ -1055,9 +1055,16 @@ function syncButtons(){
 }
 
 /* ================= input ================= */
+/* 描く範囲の余白: 線の端に立つゴール旗（ポール＋旗で端から約70px）と、
+   線の真ん中に乗る乗り物（半幅約60px・上にはポール約110pxぶん）が
+   画面端で見切れないよう、指の位置を内側の範囲に収めてから記録する */
+const DRAW_MX = 76, DRAW_MT = 110, DRAW_MB = 30;
 function evPos(ev){
   const r = cv.getBoundingClientRect();
-  return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  return {
+    x: Math.max(DRAW_MX, Math.min(r.width - DRAW_MX, ev.clientX - r.left)),
+    y: Math.max(DRAW_MT, Math.min(r.height - DRAW_MB, ev.clientY - r.top))
+  };
 }
 cv.addEventListener("pointerdown", ev => {
   ensureAudio();
