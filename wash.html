@@ -10,10 +10,13 @@
   body {
     font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",sans-serif;
     background:linear-gradient(180deg,#b3e5fc 0%,#e1f5fe 55%,#c8e6c9 100%);
-    min-height:100vh; height:100dvh; color:#37474f; user-select:none; -webkit-user-select:none;
+    height:100vh; height:100dvh; height:var(--app-h, 100vh); color:#37474f; user-select:none; -webkit-user-select:none;
     display:flex; flex-direction:column; align-items:center;
   }
-  #app { width:100%; max-width:430px; padding:8px 10px calc(10px + env(safe-area-inset-bottom, 0px)); height:100%; display:flex; flex-direction:column; align-items:center; }
+  #app { width:100%; max-width:430px; height:100%; height:var(--app-h, 100%); display:flex; flex-direction:column; align-items:center;
+    padding:8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    padding-top:calc(8px + var(--inset-top, 0px)); padding-bottom:calc(10px + var(--inset-bottom, 0px)); }
+  #app > header, #msg, #hint { flex:none; }
   header { width:100%; display:flex; align-items:center; gap:8px; position:relative; }
   #title {
     font-size:11px; font-weight:900; letter-spacing:.02em; color:#0277bd; line-height:1.2;
@@ -46,7 +49,7 @@
   #muteBtn { width:32px; height:32px; border-radius:50%; border:2px solid rgba(255,255,255,.85); background:rgba(255,255,255,.82);
     box-shadow:0 1px 4px rgba(0,0,0,.10); cursor:pointer; flex:none; font-size:15px; opacity:.8; }
   #msg { margin-top:6px; font-size:16px; font-weight:900; color:#455a64; text-align:center; min-height:23px; }
-  #stage { position:relative; width:100%; flex:1; min-height:0; margin-top:4px; border-radius:22px; overflow:hidden;
+  #stage { position:relative; width:100%; flex:1 1 0; min-height:0; margin-top:4px; border-radius:22px; overflow:hidden;
     box-shadow:0 6px 18px rgba(2,119,189,.18); border:3px solid #ffffff; background:#b3e5fc; }
   #scene, #sceneTop, #cv { position:absolute; inset:0; display:block; width:100%; height:100%; }
   #sceneTop { touch-action:none; }
@@ -97,7 +100,7 @@
   /* 泡・汚れ・パーティクルは canvas (#cv) に統合描画する（セル単位のCSSアニメーションは廃止） */
   #targetAll.bounce { transform-box:fill-box; transform-origin:center bottom; animation:bounceY .45s ease 2; }
   @keyframes bounceY { 0%,100% { transform:translateY(0); } 35% { transform:translateY(-13px); } 65% { transform:translateY(0); } 82% { transform:translateY(-6px); } }
-  #nextBtn, #chooseBtn { margin-top:14px; height:60px; padding:0 34px; border-radius:999px; border:4px solid #ffffff;
+  #nextBtn, #chooseBtn { flex:none; margin-top:14px; height:60px; padding:0 34px; border-radius:999px; border:4px solid #ffffff;
     background:linear-gradient(180deg,#66bb6a,#43a047); color:#fff; font-family:inherit; font-size:23px; font-weight:900;
     box-shadow:0 5px 0 #2e7d32, 0 8px 16px rgba(0,0,0,.18); cursor:pointer; animation:btnPulse .55s ease-in-out infinite alternate; }
   #nextBtn:active, #chooseBtn:active { transform:translateY(3px); }
@@ -127,6 +130,7 @@
   .cloud::after  { width:34%; height:125%; right:13%; top:-55%; }
   @keyframes cloudDrift { from { transform:translateX(-45vw); } to { transform:translateX(115vw); } }
   .title-inner { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; padding:9vh 8px 0; }
+  .title-inner { padding-top:calc(9vh + var(--inset-top, 0px)); }
   #game-title {
     margin:0; font-weight:900; white-space:nowrap; line-height:1.15;
     font-size:clamp(32px, 11vw, 92px); letter-spacing:.01em;
@@ -201,16 +205,70 @@
     text-shadow:0 2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff, 0 -2px 0 #fff, 0 4px 8px rgba(255,255,255,.8);
   }
   .title-credit {
-    position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); left:0; right:0; z-index:2;
+    position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); bottom:calc(14px + var(--inset-bottom, 0px)); left:0; right:0; z-index:2;
     text-align:center; font-size:12px; color:#fff; font-weight:600;
     text-shadow:0 1px 4px rgba(15,65,125,.95), 0 0 7px rgba(15,65,125,.5); letter-spacing:.06em;
   }
   .tw { animation:twinkle 2.8s ease-in-out infinite; }
   @keyframes twinkle { 0%,100% { opacity:.2; } 50% { opacity:1; } }
+  /* 背の低い画面では下部まわりを少し小さくして、ボタンが必ず画面内に収まるようにする */
+  @media (max-height:600px){
+    #nextBtn, #chooseBtn { height:50px; margin-top:10px; font-size:20px; }
+    #msg { font-size:14px; min-height:20px; margin-top:4px; }
+    .catBtn { width:40px; height:40px; }
+    #hint { display:none; }
+  }
   @media (prefers-reduced-motion: reduce) {
     #game-title span, #title-hint span, .bubble, .deco, .cloud, .tw { animation:none; }
   }
 </style>
+<script>
+/* ===== ビューポート実測フィット（全ゲーム共通の堅牢化） =====
+   CSS の vh/dvh や env(safe-area-inset) が実態とずれる環境（古い WebView、
+   システムバーが画面に重なる端末、ブラウザUIの出入りなど）でも、
+   上下のボタンが隠れて押せなくならないよう、「実際に見えている高さ」と
+   「上下で隠れている量」を実測して CSS変数へ反映する。
+     --app-h        : アプリの高さ（visualViewport の実測）
+     --inset-top    : 上で隠れる量 = max(env(safe-area-inset-top), visualViewport の上ずれ)
+     --inset-bottom : 下で隠れる量 = max(env(safe-area-inset-bottom), 画面下の見切れ量) */
+(function(){
+  var root = document.documentElement;
+  var envTop = 0, envBottom = 0;
+  function probeEnv(){
+    if(!document.body) return;
+    var el = document.createElement("div");
+    el.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;";
+    document.body.appendChild(el);
+    try{
+      el.style.paddingTop = "env(safe-area-inset-top, 0px)";
+      envTop = parseFloat(window.getComputedStyle(el).paddingTop) || 0;
+      el.style.paddingTop = "0px";
+      el.style.paddingBottom = "env(safe-area-inset-bottom, 0px)";
+      envBottom = parseFloat(window.getComputedStyle(el).paddingBottom) || 0;
+    }catch(err){}
+    if(el.parentNode) el.parentNode.removeChild(el);
+  }
+  function fit(){
+    var vv = window.visualViewport;
+    var h = vv ? vv.height : window.innerHeight;
+    var topOcc = vv ? vv.offsetTop : 0;
+    var botOcc = Math.max(0, window.innerHeight - h - topOcc);
+    root.style.setProperty("--app-h", h + "px");
+    root.style.setProperty("--inset-top", Math.max(envTop, topOcc) + "px");
+    root.style.setProperty("--inset-bottom", Math.max(envBottom, botOcc) + "px");
+  }
+  function fitAll(){ probeEnv(); fit(); }
+  fit();
+  window.addEventListener("resize", fitAll);
+  window.addEventListener("orientationchange", function(){ fitAll(); setTimeout(fitAll, 80); setTimeout(fitAll, 320); });
+  if(window.visualViewport){
+    window.visualViewport.addEventListener("resize", fit);
+    window.visualViewport.addEventListener("scroll", fit);
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", fitAll);
+  else fitAll();
+})();
+</script>
 </head>
 <body>
 <div id="title-screen" role="dialog" aria-label="タイトル">
@@ -2364,6 +2422,8 @@ function toVB(e){
 sceneTop.addEventListener("pointerdown", e=>{
   Snd.init();
   const p = toVB(e);
+  /* 太陽（夜は月）タップで昼/夜を切り替える */
+  if(Math.hypot(p.x-46, p.y-42) < 52){ flipNight(); e.preventDefault(); return; }
   pointer.down = true; pointer.x = p.x; pointer.y = p.y;
   try{ sceneTop.setPointerCapture(e.pointerId); }catch(err){}
   if((phase==="foam" || phase==="wash") && gun.state==="stand"){
@@ -2752,6 +2812,6 @@ requestAnimationFrame(frame);
 </script>
 
 <!-- kids-games: ポータルへもどるボタン -->
-<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
+<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px));bottom:calc(10px + var(--inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
 </body>
 </html>

@@ -2,19 +2,21 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>おえかきレール</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { height:100%; overscroll-behavior:none; }
   body {
     font-family:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Hiragino Sans","Noto Sans JP",sans-serif;
-    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+    display:flex; flex-direction:column; height:100vh; height:100dvh; height:var(--app-h, 100vh); overflow:hidden;
+    padding-bottom:var(--inset-bottom, 0px);
     background:#7ecbf2; user-select:none; -webkit-user-select:none;
   }
   /* ---------- top bar ---------- */
   #bar {
     display:flex; flex-direction:column; gap:8px; padding:8px 10px;
+    padding-top:calc(8px + env(safe-area-inset-top, 0px)); padding-top:calc(8px + var(--inset-top, 0px));
     background:linear-gradient(180deg,#fff8e6,#ffedb8);
     border-bottom:3px solid #f0c94e; z-index:20;
   }
@@ -169,6 +171,7 @@
   }
   #title-screen.hide { opacity:0; pointer-events:none; }
   .title-inner { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; padding:8vh 8px 0; }
+  .title-inner { padding-top:calc(8vh + var(--inset-top, 0px)); }
   #game-title {
     margin:0; font-weight:900; white-space:nowrap; line-height:1.15;
     font-size:clamp(34px, 11.4vw, 96px); letter-spacing:.01em;
@@ -247,6 +250,53 @@
     #game-title span, #title-hint span, .bubble, .deco, #title-screen .cloud { animation:none; }
   }
 </style>
+<script>
+/* ===== ビューポート実測フィット（全ゲーム共通の堅牢化） =====
+   CSS の vh/dvh や env(safe-area-inset) が実態とずれる環境（古い WebView、
+   システムバーが画面に重なる端末、ブラウザUIの出入りなど）でも、
+   上下のボタンが隠れて押せなくならないよう、「実際に見えている高さ」と
+   「上下で隠れている量」を実測して CSS変数へ反映する。
+     --app-h        : アプリの高さ（visualViewport の実測）
+     --inset-top    : 上で隠れる量 = max(env(safe-area-inset-top), visualViewport の上ずれ)
+     --inset-bottom : 下で隠れる量 = max(env(safe-area-inset-bottom), 画面下の見切れ量) */
+(function(){
+  var root = document.documentElement;
+  var envTop = 0, envBottom = 0;
+  function probeEnv(){
+    if(!document.body) return;
+    var el = document.createElement("div");
+    el.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;";
+    document.body.appendChild(el);
+    try{
+      el.style.paddingTop = "env(safe-area-inset-top, 0px)";
+      envTop = parseFloat(window.getComputedStyle(el).paddingTop) || 0;
+      el.style.paddingTop = "0px";
+      el.style.paddingBottom = "env(safe-area-inset-bottom, 0px)";
+      envBottom = parseFloat(window.getComputedStyle(el).paddingBottom) || 0;
+    }catch(err){}
+    if(el.parentNode) el.parentNode.removeChild(el);
+  }
+  function fit(){
+    var vv = window.visualViewport;
+    var h = vv ? vv.height : window.innerHeight;
+    var topOcc = vv ? vv.offsetTop : 0;
+    var botOcc = Math.max(0, window.innerHeight - h - topOcc);
+    root.style.setProperty("--app-h", h + "px");
+    root.style.setProperty("--inset-top", Math.max(envTop, topOcc) + "px");
+    root.style.setProperty("--inset-bottom", Math.max(envBottom, botOcc) + "px");
+  }
+  function fitAll(){ probeEnv(); fit(); }
+  fit();
+  window.addEventListener("resize", fitAll);
+  window.addEventListener("orientationchange", function(){ fitAll(); setTimeout(fitAll, 80); setTimeout(fitAll, 320); });
+  if(window.visualViewport){
+    window.visualViewport.addEventListener("resize", fit);
+    window.visualViewport.addEventListener("scroll", fit);
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", fitAll);
+  else fitAll();
+})();
+</script>
 </head>
 <body>
 <div id="bar">
@@ -1331,6 +1381,6 @@ requestAnimationFrame(frame);
 </script>
 
 <!-- kids-games: ポータルへもどるボタン -->
-<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
+<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px));bottom:calc(10px + var(--inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
 </body>
 </html>
