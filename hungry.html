@@ -1,0 +1,3690 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>HUNGRY BALLS</title>
+    <style>
+        :root {
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --safe-left: env(safe-area-inset-left, 0px);
+            --safe-right: env(safe-area-inset-right, 0px);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: var(--app-h, 100dvh);
+            overflow: hidden;
+            background-color: #090d16;
+            font-family: 'Hiragino Maru Gothic ProN', 'M PLUS Rounded 1c', 'Noto Sans JP', sans-serif;
+            color: #ffffff;
+        }
+
+        #app-wrapper {
+            position: relative;
+            width: 100%;
+            height: var(--app-h, 100dvh);
+            overflow: hidden;
+            background: #090d16;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Top 3-Button Kid-Friendly HUD */
+        .hud-top {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: calc(var(--safe-top) + 66px);
+            padding-top: calc(var(--safe-top) + 6px);
+            padding-bottom: 6px;
+            padding-left: calc(var(--safe-left) + 10px);
+            padding-right: calc(var(--safe-right) + 10px);
+            background: rgba(9, 13, 22, 0.94);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .top-btn-3d {
+            position: relative;
+            height: 52px;
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.08s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.08s ease;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+        .top-btn-3d:active {
+            transform: translateY(3px) scale(0.96);
+        }
+
+        .top-btn-home {
+            width: 66px;
+            flex-shrink: 0;
+            background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+            border: 2px solid #64748b;
+            box-shadow: 0 4px 0 #0f172a, 0 6px 14px rgba(0, 0, 0, 0.45);
+            color: #fde047;
+        }
+        .top-btn-home:active {
+            box-shadow: 0 1px 0 #0f172a;
+        }
+
+        .top-btn-stage {
+            flex: 1;
+            min-width: 0;
+            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+            border: 2px solid #bae6fd;
+            box-shadow: 0 4px 0 #0369a1, 0 6px 16px rgba(2, 132, 199, 0.45);
+            color: #ffffff;
+            text-shadow: 0 2px 0 rgba(3, 105, 161, 0.85);
+            gap: 8px;
+            padding: 0 12px;
+        }
+        .top-btn-stage:active {
+            box-shadow: 0 1px 0 #0369a1;
+        }
+
+        .top-btn-retry {
+            width: 66px;
+            flex-shrink: 0;
+            background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+            border: 2px solid #fecdd3;
+            box-shadow: 0 4px 0 #9f1239, 0 6px 16px rgba(225, 29, 72, 0.45);
+            color: #ffffff;
+        }
+        .top-btn-retry:active {
+            box-shadow: 0 1px 0 #9f1239;
+        }
+
+        /* Modal & Overlay Styles */
+        .overlay-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(9, 13, 22, 0.85);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 410px;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid rgba(255, 255, 255, 0.18);
+            border-radius: 28px;
+            padding: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+        }
+
+        .btn-kid-big {
+            width: 100%;
+            border-radius: 22px;
+            padding: 15px 18px;
+            font-weight: 900;
+            transition: transform 0.1s ease;
+            cursor: pointer;
+        }
+        .btn-kid-big:active {
+            transform: translateY(3px) scale(0.98);
+        }
+
+        .stage-grid-scroll {
+            max-height: 58vh;
+            overflow-y: auto;
+            touch-action: pan-y;
+        }
+        .stage-grid-scroll * {
+            touch-action: pan-y;
+        }
+
+        @keyframes bouncePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.07); }
+        }
+        .animate-bounce-pulse {
+            animation: bouncePulse 1.3s infinite ease-in-out;
+        }
+
+        /* Tailwind代替のローカルユーティリティ（外部CDNなしで動かすため） */
+        .hidden{display:none!important}.flex{display:flex}.flex-col{flex-direction:column}
+        .items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}
+        .grid{display:grid}.grid-cols-4{grid-template-columns:repeat(4,1fr)}
+        .gap-3{gap:12px}.gap-2\.5{gap:10px}.space-y-4>*+*{margin-top:16px}.space-y-5>*+*{margin-top:20px}
+        .relative{position:relative}.absolute{position:absolute}.top-4{top:16px}.right-4{right:16px}
+        .w-4{width:16px}.h-4{height:16px}.w-8{width:32px}.h-8{height:32px}.w-9{width:36px}.h-9{height:36px}
+        .w-11{width:44px}.h-11{height:44px}.w-12{width:48px}.h-12{height:48px}.w-20{width:80px}.h-20{height:80px}.h-16{height:64px}
+        .pt-1{padding-top:4px}.pr-1{padding-right:4px}.mb-2{margin-bottom:8px}.mt-0\.5{margin-top:2px}
+        .rounded-full{border-radius:9999px}.rounded-2xl{border-radius:16px}
+        .border-2{border-width:2px;border-style:solid}.border-4{border-width:4px;border-style:solid}
+        .border-white{border-color:#fff}.border-white\/80{border-color:rgba(255,255,255,.8)}
+        .border-slate-500{border-color:#64748b}.border-slate-600{border-color:#475569}
+        .border-amber-200{border-color:#fde68a}.border-cyan-200{border-color:#a5f3fc}.border-emerald-200{border-color:#a7f3d0}.border-rose-200{border-color:#fecdd3}
+        .bg-white{background-color:#fff}.bg-slate-700{background-color:#334155}.bg-slate-800{background-color:#1e293b}.bg-slate-900{background-color:#0f172a}
+        .bg-gradient-to-b{background-image:linear-gradient(to bottom,var(--gf),var(--gt))}
+        .from-rose-400{--gf:#fb7185}.to-rose-600{--gt:#e11d48}.from-amber-300{--gf:#fcd34d}.from-amber-400{--gf:#fbbf24}
+        .to-amber-500{--gt:#f59e0b}.to-amber-600{--gt:#d97706}.from-cyan-400{--gf:#22d3ee}.to-blue-600{--gt:#2563eb}
+        .from-emerald-400{--gf:#34d399}.to-emerald-600{--gt:#059669}
+        .text-xs{font-size:12px}.text-sm{font-size:14px}.text-lg{font-size:18px}.text-xl{font-size:20px}
+        .text-2xl{font-size:24px}.text-3xl{font-size:30px}.text-4xl{font-size:36px}.text-6xl{font-size:60px}
+        .font-black{font-weight:900}.font-extrabold{font-weight:800}
+        .text-center{text-align:center}.text-left{text-align:left}
+        .leading-none{line-height:1}.leading-tight{line-height:1.25}
+        .tracking-wide{letter-spacing:.025em}.tracking-wider{letter-spacing:.05em}.opacity-95{opacity:.95}
+        .text-white{color:#fff}.text-slate-950{color:#020617}.text-amber-300{color:#fcd34d}
+        .text-amber-950\/85{color:rgba(69,26,3,.85)}.text-cyan-100{color:#cffafe}.text-sky-300{color:#7dd3fc}.text-rose-400{color:#fb7185}
+        .drop-shadow{filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
+        .shadow-lg{box-shadow:0 10px 15px rgba(0,0,0,.35)}.shadow-md{box-shadow:0 4px 6px rgba(0,0,0,.3)}
+        .shadow-\[0_5px_0_\#92400e\]{box-shadow:0 5px 0 #92400e}
+        .shadow-\[0_5px_0_\#1e3a8a\]{box-shadow:0 5px 0 #1e3a8a}
+        .shadow-\[0_5px_0_\#065f46\]{box-shadow:0 5px 0 #065f46}
+        .shadow-\[0_5px_0_\#881337\]{box-shadow:0 5px 0 #881337}
+        .active\:scale-95:active{transform:scale(.95)}
+        button{font-family:inherit;background:none;border:none;color:inherit}
+        h1,h2{margin:0}
+    </style>
+<script>
+/* ===== ビューポート実測フィット（全ゲーム共通の堅牢化） =====
+   CSS の vh/dvh や env(safe-area-inset) が実態とずれる環境（古い WebView、
+   システムバーが画面に重なる端末、ブラウザUIの出入りなど）でも、
+   上下のボタンが隠れて押せなくならないよう、「実際に見えている高さ」と
+   「上下で隠れている量」を実測して CSS変数へ反映する。
+     --app-h        : アプリの高さ（visualViewport の実測）
+     --inset-top    : 上で隠れる量 = max(env(safe-area-inset-top), visualViewport の上ずれ)
+     --inset-bottom : 下で隠れる量 = max(env(safe-area-inset-bottom), 画面下の見切れ量) */
+(function(){
+  var root = document.documentElement;
+  var envTop = 0, envBottom = 0;
+  function probeEnv(){
+    if(!document.body) return;
+    var el = document.createElement("div");
+    el.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;";
+    document.body.appendChild(el);
+    try{
+      el.style.paddingTop = "env(safe-area-inset-top, 0px)";
+      envTop = parseFloat(window.getComputedStyle(el).paddingTop) || 0;
+      el.style.paddingTop = "0px";
+      el.style.paddingBottom = "env(safe-area-inset-bottom, 0px)";
+      envBottom = parseFloat(window.getComputedStyle(el).paddingBottom) || 0;
+    }catch(err){}
+    if(el.parentNode) el.parentNode.removeChild(el);
+  }
+  function fit(){
+    var vv = window.visualViewport;
+    var h = vv ? vv.height : window.innerHeight;
+    var topOcc = vv ? vv.offsetTop : 0;
+    var botOcc = Math.max(0, window.innerHeight - h - topOcc);
+    root.style.setProperty("--app-h", h + "px");
+    root.style.setProperty("--inset-top", Math.max(envTop, topOcc) + "px");
+    root.style.setProperty("--inset-bottom", Math.max(envBottom, botOcc) + "px");
+  }
+  function fitAll(){ probeEnv(); fit(); }
+  fit();
+  window.addEventListener("resize", fitAll);
+  window.addEventListener("orientationchange", function(){ fitAll(); setTimeout(fitAll, 80); setTimeout(fitAll, 320); });
+  if(window.visualViewport){
+    window.visualViewport.addEventListener("resize", fit);
+    window.visualViewport.addEventListener("scroll", fit);
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", fitAll);
+  else fitAll();
+})();
+</script>
+</head>
+<body>
+    <div id="app-wrapper">
+        <!-- Main Full-Screen Physics Canvas -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Large 3-Button Kid-Friendly Top HUD -->
+        <header class="hud-top">
+            <!-- 1. Home Icon Only -> Mode Select -->
+            <button id="btn-to-modes" aria-label="モード選択" class="top-btn-3d top-btn-home">
+                <svg class="w-8 h-8" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M11.47 3.84a.75.75 0 011.06 0l8.69 8.69a.75.75 0 101.06-1.06l-8.689-8.69a2.25 2.25 0 00-3.182 0l-8.69 8.69a.75.75 0 001.061 1.06l8.69-8.69z"/>
+                    <path d="M12 5.432l8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 01-.75-.75v-4.5a.75.75 0 00-.75-.75h-3a.75.75 0 00-.75.75V21a.75.75 0 01-.75.75H5.625a1.875 1.875 0 01-1.875-1.875v-6.198a2.29 2.29 0 00.091-.086L12 5.43z"/>
+                </svg>
+            </button>
+
+            <!-- 2. Glossy Blue 3D Stage Select Button -->
+            <button id="btn-to-stages" aria-label="ステージ選択" class="top-btn-3d top-btn-stage">
+                <span class="text-2xl font-black tracking-wide">ステージ <span id="hud-stage">1</span></span>
+                <span class="text-lg font-black opacity-95">▼</span>
+            </button>
+
+            <!-- 3. Retry Circular Arrow Icon Only -->
+            <button id="btn-retry" aria-label="やり直し" class="top-btn-3d top-btn-retry">
+                <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                    <polyline points="21 3 21 9 15 9"/>
+                </svg>
+            </button>
+        </header>
+
+        <!-- Screen 1: Mode Select Overlay -->
+        <div id="screen-modes" class="overlay-backdrop hidden">
+            <div class="modal-card text-center space-y-5 relative">
+                <!-- Sound Toggle Button -->
+                <button id="btn-sound-toggle" aria-label="おと" class="absolute top-4 right-4 w-12 h-12 rounded-2xl bg-slate-800 border-2 border-slate-600 text-2xl flex items-center justify-center active:scale-95">
+                    🔊
+                </button>
+
+                <div class="flex flex-col items-center pt-1">
+                    <div class="w-20 h-20 rounded-full bg-gradient-to-b from-rose-400 to-rose-600 border-4 border-white/80 shadow-lg flex items-center justify-center mb-2 relative">
+                        <div class="w-9 h-9 rounded-full bg-white flex items-center justify-center">
+                            <div class="w-4 h-4 rounded-full bg-slate-900"></div>
+                        </div>
+                    </div>
+                    <h1 class="text-3xl font-black tracking-wider text-amber-300 drop-shadow">HUNGRY BALLS</h1>
+                    <div style="font-size:12px;font-weight:700;color:#94a3b8;margin-top:2px;">製作:Studio KSMRS</div>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- Dig Mode Button -->
+                    <button id="select-mode-dig" class="btn-kid-big bg-gradient-to-b from-amber-400 to-amber-600 border-2 border-amber-200 shadow-[0_5px_0_#92400e] text-slate-950 flex items-center justify-between">
+                        <div class="flex items-center gap-3 text-left">
+                            <span class="text-4xl">⛏️</span>
+                            <div>
+                                <div class="text-2xl font-black leading-tight">穴掘りモード</div>
+                                <div class="text-xs font-extrabold text-amber-950/85">すな・かぜ・みず・マグネット！</div>
+                            </div>
+                        </div>
+                        <span class="text-2xl font-black">▶</span>
+                    </button>
+
+                    <!-- Drop & Multiply Mode Button -->
+                    <button id="select-mode-drop" class="btn-kid-big bg-gradient-to-b from-cyan-400 to-blue-600 border-2 border-cyan-200 shadow-[0_5px_0_#1e3a8a] text-white flex items-center justify-between">
+                        <div class="flex items-center gap-3 text-left">
+                            <span class="text-4xl">🔮</span>
+                            <div>
+                                <div class="text-2xl font-black leading-tight">増殖モード</div>
+                                <div class="text-xs font-extrabold text-cyan-100">ボールを ふやして たべさせよう！</div>
+                            </div>
+                        </div>
+                        <span class="text-2xl font-black">▶</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Screen 2: Stage Select Grid Modal -->
+        <div id="screen-stages" class="overlay-backdrop hidden">
+            <div class="modal-card space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 id="stage-modal-title" class="text-2xl font-black text-sky-300">ステージを えらぶ</h2>
+                    <button id="btn-close-stages" class="w-11 h-11 rounded-2xl bg-slate-700 border-2 border-slate-500 text-xl font-black flex items-center justify-center active:scale-95">✕</button>
+                </div>
+                <div id="stage-grid" class="stage-grid-scroll grid grid-cols-4 gap-2.5 pr-1"></div>
+            </div>
+        </div>
+
+        <!-- Screen 3: Stage Clear / Retry Overlay -->
+        <div id="screen-result" class="overlay-backdrop hidden">
+            <div class="modal-card text-center space-y-5">
+                <div id="result-emoji" class="text-6xl animate-bounce-pulse">🎉</div>
+                <h2 id="result-title" class="text-4xl font-black text-amber-300 drop-shadow">クリア！</h2>
+                <button id="btn-result-action" class="btn-kid-big bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-emerald-200 shadow-[0_5px_0_#065f46] text-slate-950 text-2xl">
+                    つぎへ ▶
+                </button>
+            </div>
+        </div>
+        <a href="index.html" aria-label="ポータルへもどる" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px));bottom:calc(10px + var(--inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // ==========================================
+        // 1. WEB AUDIO SYNTHESIZER, BGM & GIMMICK SFX
+        // ==========================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.popPitchStep = 0;
+                this.lastPopTime = 0;
+                this.lastDigTime = 0;
+                this.lastFartTime = 0;
+                this.lastBurpTime = 0;
+                this.lastFanTime = 0;
+                this.lastSizzleTime = 0;
+                this.lastSplashTime = 0;
+                this.crispNoiseBuffer = null;
+                this.bgmTimer = null;
+                this.bgmStep = 0;
+                this.bgmStarted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                        const sampleRate = this.ctx.sampleRate;
+                        const length = Math.floor(sampleRate * 0.14);
+                        this.crispNoiseBuffer = this.ctx.createBuffer(1, length, sampleRate);
+                        const data = this.crispNoiseBuffer.getChannelData(0);
+                        let b0 = 0, b1 = 0, b2 = 0;
+                        for (let i = 0; i < length; i++) {
+                            const white = Math.random() * 2 - 1;
+                            b0 = 0.99765 * b0 + white * 0.099046;
+                            b1 = 0.96300 * b1 + white * 0.2965164;
+                            b2 = 0.57000 * b2 + white * 1.0526913;
+                            const pink = (b0 + b1 + b2 + white * 0.1848) * 0.22;
+                            const grit = (Math.random() > 0.85 ? (Math.random() * 2 - 1) * 0.88 : 0);
+                            const env = Math.sin((i / length) * Math.PI);
+                            data[i] = (pink + grit) * env;
+                        }
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+                if (this.ctx && !this.bgmStarted) {
+                    this.startBgmLoop();
+                }
+            }
+
+            startBgmLoop() {
+                if (this.bgmStarted) return;
+                this.bgmStarted = true;
+                const melody = [
+                    523.25, 0, 659.25, 783.99,
+                    659.25, 0, 523.25, 587.33,
+                    659.25, 783.99, 880.00, 783.99,
+                    659.25, 0, 587.33, 0,
+                    523.25, 0, 659.25, 783.99,
+                    1046.50, 0, 880.00, 783.99,
+                    659.25, 587.33, 523.25, 587.33,
+                    523.25, 0, 0, 0
+                ];
+                const bass = [
+                    261.63, 0, 196.00, 0,
+                    261.63, 0, 196.00, 0,
+                    220.00, 0, 174.61, 0,
+                    196.00, 0, 196.00, 0,
+                    261.63, 0, 196.00, 0,
+                    174.61, 0, 174.61, 0,
+                    196.00, 0, 196.00, 0,
+                    261.63, 0, 0, 0
+                ];
+
+                this.bgmTimer = setInterval(() => {
+                    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+                    const idx = this.bgmStep % melody.length;
+                    this.bgmStep++;
+
+                    const now = this.ctx.currentTime;
+                    const note = melody[idx];
+                    if (note > 0) {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(note, now);
+                        gain.gain.setValueAtTime(0.001, now);
+                        gain.gain.linearRampToValueAtTime(0.026, now + 0.015);
+                        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.23);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.24);
+                    }
+
+                    const bNote = bass[idx];
+                    if (bNote > 0) {
+                        const bOsc = this.ctx.createOscillator();
+                        const bGain = this.ctx.createGain();
+                        bOsc.type = 'triangle';
+                        bOsc.frequency.setValueAtTime(bNote, now);
+                        bGain.gain.setValueAtTime(0.001, now);
+                        bGain.gain.linearRampToValueAtTime(0.02, now + 0.02);
+                        bGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.27);
+                        bOsc.connect(bGain);
+                        bGain.connect(this.ctx.destination);
+                        bOsc.start(now);
+                        bOsc.stop(now + 0.28);
+                    }
+                }, 235);
+            }
+
+            playDig() {
+                if (this.muted || !this.ctx || !this.crispNoiseBuffer) return;
+                const now = this.ctx.currentTime;
+                if (now - this.lastDigTime < 0.05) return;
+                this.lastDigTime = now;
+
+                const src = this.ctx.createBufferSource();
+                src.buffer = this.crispNoiseBuffer;
+                src.playbackRate.setValueAtTime(0.9 + Math.random() * 0.35, now);
+
+                const bandpass = this.ctx.createBiquadFilter();
+                bandpass.type = 'bandpass';
+                const startFreq = 1450 + Math.random() * 650;
+                bandpass.frequency.setValueAtTime(startFreq, now);
+                bandpass.frequency.exponentialRampToValueAtTime(startFreq * 0.65, now + 0.09);
+                bandpass.Q.setValueAtTime(1.5, now);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.24, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+                src.connect(bandpass);
+                bandpass.connect(gain);
+                gain.connect(this.ctx.destination);
+                src.start(now);
+
+                const pebble = this.ctx.createOscillator();
+                const pGain = this.ctx.createGain();
+                pebble.type = 'triangle';
+                pebble.frequency.setValueAtTime(360 + Math.random() * 240, now);
+                pebble.frequency.exponentialRampToValueAtTime(140, now + 0.035);
+                pGain.gain.setValueAtTime(0.065, now);
+                pGain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+                pebble.connect(pGain);
+                pGain.connect(this.ctx.destination);
+                pebble.start(now);
+                pebble.stop(now + 0.045);
+            }
+
+            playFanWhoosh() {
+                if (this.muted || !this.ctx || !this.crispNoiseBuffer) return;
+                const now = this.ctx.currentTime;
+                if (now - this.lastFanTime < 0.25) return;
+                this.lastFanTime = now;
+
+                const src = this.ctx.createBufferSource();
+                src.buffer = this.crispNoiseBuffer;
+                src.playbackRate.setValueAtTime(0.55, now);
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(480, now);
+                filter.frequency.linearRampToValueAtTime(720, now + 0.16);
+                filter.Q.setValueAtTime(2.4, now);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.09, now + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+                src.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                src.start(now);
+            }
+
+            playMagnetClick(isOn) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(isOn ? 320 : 620, now);
+                osc.frequency.exponentialRampToValueAtTime(isOn ? 740 : 240, now + 0.12);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.14);
+            }
+
+            playSpringBoing() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.exponentialRampToValueAtTime(640, now + 0.12);
+                osc.frequency.exponentialRampToValueAtTime(340, now + 0.22);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+
+            playSizzle() {
+                if (this.muted || !this.ctx || !this.crispNoiseBuffer) return;
+                const now = this.ctx.currentTime;
+                if (now - this.lastSizzleTime < 0.14) return;
+                this.lastSizzleTime = now;
+
+                const src = this.ctx.createBufferSource();
+                src.buffer = this.crispNoiseBuffer;
+                src.playbackRate.setValueAtTime(1.4, now);
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.setValueAtTime(2200, now);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+                src.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                src.start(now);
+            }
+
+            playSplash() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                if (now - this.lastSplashTime < 0.2) return;
+                this.lastSplashTime = now;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(380, now);
+                osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+
+            playFart() {
+                if (this.muted || !this.ctx) return false;
+                const now = this.ctx.currentTime;
+                if (now - this.lastFartTime < 1.3) return false;
+                this.lastFartTime = now;
+
+                const duration = 0.25 + Math.random() * 0.2;
+                const osc = this.ctx.createOscillator();
+                const subOsc = this.ctx.createOscillator();
+                const lfo = this.ctx.createOscillator();
+                const lfoGain = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                const startPitch = 115 + Math.random() * 35;
+                osc.frequency.setValueAtTime(startPitch, now);
+                osc.frequency.exponentialRampToValueAtTime(52 + Math.random() * 16, now + duration);
+
+                subOsc.type = 'square';
+                subOsc.frequency.setValueAtTime(startPitch * 0.5, now);
+                subOsc.frequency.exponentialRampToValueAtTime(30, now + duration);
+
+                lfo.type = 'sine';
+                lfo.frequency.setValueAtTime(24 + Math.random() * 12, now);
+                lfoGain.gain.setValueAtTime(28, now);
+                lfo.connect(lfoGain);
+                lfoGain.connect(osc.frequency);
+                lfoGain.connect(subOsc.frequency);
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(420, now);
+                filter.Q.setValueAtTime(4.5, now);
+
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.22, now + 0.025);
+                gain.gain.setValueAtTime(0.2, now + duration * 0.65);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(filter);
+                subOsc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                subOsc.start(now);
+                lfo.start(now);
+                osc.stop(now + duration + 0.02);
+                subOsc.stop(now + duration + 0.02);
+                lfo.stop(now + duration + 0.02);
+                return true;
+            }
+
+            playBurp() {
+                if (this.muted || !this.ctx) return false;
+                const now = this.ctx.currentTime;
+                if (now - this.lastBurpTime < 1.35) return false;
+                this.lastBurpTime = now;
+
+                const duration = 0.34;
+                const osc = this.ctx.createOscillator();
+                const lfo = this.ctx.createOscillator();
+                const lfoGain = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(75, now);
+                osc.frequency.linearRampToValueAtTime(118, now + 0.09);
+                osc.frequency.exponentialRampToValueAtTime(58, now + duration);
+
+                lfo.type = 'sine';
+                lfo.frequency.setValueAtTime(34, now);
+                lfoGain.gain.setValueAtTime(22, now);
+                lfo.connect(lfoGain);
+                lfoGain.connect(osc.frequency);
+
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(340, now);
+                filter.frequency.linearRampToValueAtTime(560, now + 0.14);
+                filter.frequency.linearRampToValueAtTime(280, now + duration);
+                filter.Q.setValueAtTime(3.2, now);
+
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.24, now + 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                lfo.start(now);
+                osc.stop(now + duration + 0.02);
+                lfo.stop(now + duration + 0.02);
+                return true;
+            }
+
+            playPopButton() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(420, now);
+                osc.frequency.exponentialRampToValueAtTime(780, now + 0.07);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            }
+
+            playDrop() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(540, now);
+                osc.frequency.exponentialRampToValueAtTime(250, now + 0.08);
+                gain.gain.setValueAtTime(0.09, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+
+            playMultiply() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                if (now - this.lastPopTime < 0.18) {
+                    this.popPitchStep = Math.min(this.popPitchStep + 1, 18);
+                } else {
+                    this.popPitchStep = 0;
+                }
+                this.lastPopTime = now;
+
+                const baseFreq = 460 * Math.pow(1.06, this.popPitchStep);
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.09);
+
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.11);
+            }
+
+            playChomp() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(540, now + 0.055);
+                osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+
+            playExplosion() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.3);
+                gain.gain.setValueAtTime(0.24, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.31);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.32);
+            }
+
+            playSpikePop() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(260, now);
+                osc.frequency.exponentialRampToValueAtTime(55, now + 0.12);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.14);
+            }
+
+            playPinToggle() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(340, now);
+                osc.frequency.exponentialRampToValueAtTime(680, now + 0.09);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.11);
+            }
+
+            playBumper() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(290, now);
+                osc.frequency.exponentialRampToValueAtTime(620, now + 0.08);
+                gain.gain.setValueAtTime(0.11, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+
+            playVictory() {
+                if (this.muted || !this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.075;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.37);
+                });
+            }
+        }
+
+        const sfx = new SoundEngine();
+
+        // ==========================================
+        // 2. SAVE STATE
+        // ==========================================
+        const STORAGE_KEY = 'hungry_balls_kids_gimmicks_v4';
+        let saveData = {
+            mode: 'DIG',
+            digStage: 1,
+            maxDigStage: 20,
+            dropStage: 1,
+            maxDropStage: 15,
+            muted: false
+        };
+
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                saveData = { ...saveData, ...JSON.parse(raw) };
+            }
+        } catch (e) {}
+
+        sfx.muted = !!saveData.muted;
+
+        function persistSave() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // 3. CANVAS & VIEWPORT SCALING
+        // ==========================================
+        const VW = 400;
+        const VH = 740;
+        const TOP_BAR_H = 68;
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let dpr = 1;
+        let viewScaleX = 1;
+        let viewScaleY = 1;
+        let viewOffsetX = 0;
+        let viewOffsetY = 0;
+
+        function resizeCanvas() {
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+
+            const scale = Math.min(rect.width / VW, rect.height / VH);
+            if (rect.width / rect.height < 0.72) {
+                viewScaleX = rect.width / VW;
+                viewScaleY = rect.height / VH;
+                viewOffsetX = 0;
+                viewOffsetY = 0;
+            } else {
+                viewScaleX = scale;
+                viewScaleY = scale;
+                viewOffsetX = (rect.width - VW * scale) * 0.5;
+                viewOffsetY = (rect.height - VH * scale) * 0.5;
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function screenToVirtual(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: (clientX - rect.left - viewOffsetX) / viewScaleX,
+                y: (clientY - rect.top - viewOffsetY) / viewScaleY
+            };
+        }
+
+        // ==========================================
+        // 4. DIGGING TERRAIN GRID (SAND + COOLED STONE)
+        // ==========================================
+        // 0 = empty cavern, 1 = diggable sand, 2 = cooled cobblestone (solid walkable!)
+        const CELL = 5;
+        const COLS = Math.floor(VW / CELL); // 80
+        const ROWS = Math.floor(VH / CELL); // 148
+        const terrainGrid = new Uint8Array(COLS * ROWS);
+
+        const sandCanvas = document.createElement('canvas');
+        sandCanvas.width = VW;
+        sandCanvas.height = VH;
+        const sandCtx = sandCanvas.getContext('2d');
+        let sandDirty = true;
+
+        const sandPatternCanvas = document.createElement('canvas');
+        sandPatternCanvas.width = VW;
+        sandPatternCanvas.height = VH;
+        const spCtx = sandPatternCanvas.getContext('2d');
+        (function buildSandTexture() {
+            spCtx.fillStyle = '#d6b48e';
+            spCtx.fillRect(0, 0, VW, 270);
+            spCtx.fillStyle = '#7c4d2b';
+            spCtx.fillRect(0, 270, VW, 230);
+            spCtx.fillStyle = '#5e381d';
+            spCtx.fillRect(0, 500, VW, VH - 500);
+
+            for (let y = 0; y < VH; y += 10) {
+                for (let x = 0; x < VW; x += 10) {
+                    const shift = (y / 10) % 2 === 0 ? 0 : 5;
+                    spCtx.fillStyle = y < 270 ? 'rgba(62, 34, 14, 0.28)' : 'rgba(26, 12, 4, 0.34)';
+                    spCtx.beginPath();
+                    spCtx.arc(x + shift, y, 1.5, 0, Math.PI * 2);
+                    spCtx.fill();
+                }
+            }
+        })();
+
+        function carveCircleInTerrain(cx, cy, radius, spawnCrumbs = true) {
+            const minC = Math.max(1, Math.floor((cx - radius) / CELL));
+            const maxC = Math.min(COLS - 2, Math.ceil((cx + radius) / CELL));
+            const minR = Math.max(Math.ceil((TOP_BAR_H + 8) / CELL), Math.floor((cy - radius) / CELL));
+            const maxR = Math.min(ROWS - 2, Math.ceil((cy + radius) / CELL));
+            const rSq = radius * radius;
+            let dugCount = 0;
+
+            for (let r = minR; r <= maxR; r++) {
+                const py = r * CELL + CELL * 0.5;
+                const dy = py - cy;
+                for (let c = minC; c <= maxC; c++) {
+                    const px = c * CELL + CELL * 0.5;
+                    const dx = px - cx;
+                    if (dx * dx + dy * dy <= rSq) {
+                        const idx = r * COLS + c;
+                        if (terrainGrid[idx] === 1) {
+                            terrainGrid[idx] = 0;
+                            dugCount++;
+                        }
+                    }
+                }
+            }
+
+            if (dugCount > 0) {
+                sandDirty = true;
+                if (spawnCrumbs) {
+                    sfx.playDig();
+                    const crumbColor = cy < 270 ? '#e6c8a4' : (cy < 500 ? '#9c663d' : '#7a4b2a');
+                    spawnParticles(cx, cy, crumbColor, Math.min(8, Math.ceil(dugCount / 5)), 95);
+                }
+            }
+            return dugCount;
+        }
+
+        function setTerrainCircle(cx, cy, radius, val) {
+            const minC = Math.max(1, Math.floor((cx - radius) / CELL));
+            const maxC = Math.min(COLS - 2, Math.ceil((cx + radius) / CELL));
+            const minR = Math.max(1, Math.floor((cy - radius) / CELL));
+            const maxR = Math.min(ROWS - 2, Math.ceil((cy + radius) / CELL));
+            const rSq = radius * radius;
+            for (let r = minR; r <= maxR; r++) {
+                const py = r * CELL + CELL * 0.5;
+                const dy = py - cy;
+                for (let c = minC; c <= maxC; c++) {
+                    const px = c * CELL + CELL * 0.5;
+                    const dx = px - cx;
+                    if (dx * dx + dy * dy <= rSq) {
+                        terrainGrid[r * COLS + c] = val;
+                    }
+                }
+            }
+            sandDirty = true;
+        }
+
+        function carveRectInTerrain(x, y, w, h, val = 0) {
+            const minC = Math.max(0, Math.floor(x / CELL));
+            const maxC = Math.min(COLS - 1, Math.ceil((x + w) / CELL));
+            const minR = Math.max(0, Math.floor(y / CELL));
+            const maxR = Math.min(ROWS - 1, Math.ceil((y + h) / CELL));
+            for (let r = minR; r <= maxR; r++) {
+                for (let c = minC; c <= maxC; c++) {
+                    terrainGrid[r * COLS + c] = val;
+                }
+            }
+            sandDirty = true;
+        }
+
+        function rebuildSandCanvas() {
+            sandCtx.clearRect(0, 0, VW, VH);
+            sandCtx.fillStyle = '#241409';
+            sandCtx.fillRect(0, TOP_BAR_H, VW, VH - TOP_BAR_H);
+
+            // Render diggable sand (value === 1)
+            sandCtx.save();
+            sandCtx.beginPath();
+            for (let r = 0; r < ROWS; r++) {
+                const y = r * CELL;
+                let runStart = -1;
+                for (let c = 0; c <= COLS; c++) {
+                    const solid = c < COLS && terrainGrid[r * COLS + c] === 1;
+                    if (solid && runStart === -1) {
+                        runStart = c;
+                    } else if (!solid && runStart !== -1) {
+                        sandCtx.rect(runStart * CELL, y, (c - runStart) * CELL, CELL);
+                        runStart = -1;
+                    }
+                }
+            }
+            sandCtx.clip();
+            sandCtx.drawImage(sandPatternCanvas, 0, 0);
+            sandCtx.restore();
+
+            // Render cooled cobblestone (value === 2)
+            sandCtx.fillStyle = '#64748b';
+            for (let r = 0; r < ROWS; r++) {
+                const y = r * CELL;
+                for (let c = 0; c < COLS; c++) {
+                    if (terrainGrid[r * COLS + c] === 2) {
+                        sandCtx.fillRect(c * CELL, y, CELL, CELL);
+                        if ((r + c) % 3 === 0) {
+                            sandCtx.fillStyle = '#94a3b8';
+                            sandCtx.fillRect(c * CELL + 1, y + 1, CELL - 2, CELL - 2);
+                            sandCtx.fillStyle = '#64748b';
+                        }
+                    }
+                }
+            }
+
+            // Subtle rim shadow along sand edges
+            sandCtx.fillStyle = 'rgba(15, 7, 2, 0.45)';
+            for (let r = 1; r < ROWS - 1; r++) {
+                for (let c = 1; c < COLS - 1; c++) {
+                    const idx = r * COLS + c;
+                    if (terrainGrid[idx] === 1 && terrainGrid[idx - COLS] === 0) {
+                        sandCtx.fillRect(c * CELL, r * CELL, CELL, 2.5);
+                    }
+                }
+            }
+            sandDirty = false;
+        }
+
+        function sampleTerrainNormalAndPenetration(x, y, radius) {
+            const minC = Math.max(0, Math.floor((x - radius - 2) / CELL));
+            const maxC = Math.min(COLS - 1, Math.ceil((x + radius + 2) / CELL));
+            const minR = Math.max(0, Math.floor((y - radius - 2) / CELL));
+            const maxR = Math.min(ROWS - 1, Math.ceil((y + radius + 2) / CELL));
+
+            let nx = 0;
+            let ny = 0;
+            let hitCount = 0;
+            let maxOverlap = 0;
+
+            for (let r = minR; r <= maxR; r++) {
+                const cy = r * CELL + CELL * 0.5;
+                for (let c = minC; c <= maxC; c++) {
+                    if (terrainGrid[r * COLS + c] === 0) continue;
+                    const cx = c * CELL + CELL * 0.5;
+                    const dx = x - cx;
+                    const dy = y - cy;
+                    const distSq = dx * dx + dy * dy;
+                    const minDist = radius + CELL * 0.45;
+                    if (distSq < minDist * minDist) {
+                        const dist = Math.sqrt(distSq) || 0.01;
+                        const overlap = minDist - dist;
+                        nx += (dx / dist) * overlap;
+                        ny += (dy / dist) * overlap;
+                        if (overlap > maxOverlap) maxOverlap = overlap;
+                        hitCount++;
+                    }
+                }
+            }
+
+            if (hitCount === 0) return null;
+            const len = Math.hypot(nx, ny) || 1;
+            return {
+                nx: nx / len,
+                ny: ny / len,
+                depth: Math.min(maxOverlap, radius * 0.65)
+            };
+        }
+
+        // ==========================================
+        // 5. 20 HANDCRAFTED KID-FRIENDLY DIG STAGES + 15 DROP STAGES
+        // ==========================================
+        const DIG_STAGE_ICONS = [
+            '🍰', '🧱', '🌀', '🎡', '🧲',
+            '💧', '🔮', '🌀', '🎡', '🧲',
+            '🌋', '⚠️', '🌀', '🎡', '🧲',
+            '💧', '🔮', '🌀', '🧲', '👑'
+        ];
+
+        function buildDigStageConfig(stageNum) {
+            const base = {
+                subType: 'GUIDE_HERO',
+                heroStart: { x: 200, y: 120 },
+                goalPlate: { x: 200, y: 665, w: 115 },
+                treats: [],
+                walls: [],
+                fans: [],
+                turnstiles: [],
+                magnets: [],
+                springs: [],
+                waterPockets: [],
+                lavaPockets: [],
+                spikeBars: [],
+                bombs: [],
+                pockets: [],
+                gates: [],
+                goalCount: 1
+            };
+
+            const stages = [
+                // 1: Simple straight dig to cake
+                {
+                    ...base,
+                    treats: [
+                        { x: 200, y: 270, kind: 'candy' },
+                        { x: 200, y: 420, kind: 'donut' },
+                        { x: 200, y: 555, kind: 'strawberry' }
+                    ]
+                },
+                // 2: Gentle S-curve around 2 stone shelves
+                {
+                    ...base,
+                    heroStart: { x: 100, y: 120 },
+                    goalPlate: { x: 290, y: 665, w: 115 },
+                    treats: [
+                        { x: 285, y: 245, kind: 'candy' },
+                        { x: 115, y: 435, kind: 'donut' },
+                        { x: 290, y: 575, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 20, y: 280, w: 230, h: 18 },
+                        { x: 150, y: 485, w: 230, h: 18 }
+                    ]
+                },
+                // 3: First Fan (扇風機) blowing Hungry Ball right across a stone bridge to the cake!
+                {
+                    ...base,
+                    heroStart: { x: 95, y: 125 },
+                    goalPlate: { x: 305, y: 665, w: 115 },
+                    treats: [
+                        { x: 180, y: 375, kind: 'candy' },
+                        { x: 280, y: 375, kind: 'donut' },
+                        { x: 305, y: 560, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 20, y: 425, w: 230, h: 18 }
+                    ],
+                    fans: [
+                        { x: 48, y: 382, dirX: 1, dirY: 0, range: 260, width: 70, power: 780 }
+                    ]
+                },
+                // 4: First Revolving Door (回転扉) carrying Hungry Ball across a platform
+                {
+                    ...base,
+                    heroStart: { x: 115, y: 125 },
+                    goalPlate: { x: 290, y: 665, w: 115 },
+                    treats: [
+                        { x: 200, y: 320, kind: 'candy' },
+                        { x: 290, y: 460, kind: 'donut' },
+                        { x: 290, y: 575, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 20, y: 445, w: 145, h: 18 }
+                    ],
+                    turnstiles: [
+                        { x: 200, y: 385, radius: 64, speed: 1.8 }
+                    ]
+                },
+                // 5: First Tappable Horseshoe Magnet (マグネット) pulling Hungry Ball up & over a wall!
+                {
+                    ...base,
+                    heroStart: { x: 100, y: 130 },
+                    goalPlate: { x: 300, y: 665, w: 115 },
+                    treats: [
+                        { x: 100, y: 340, kind: 'candy' },
+                        { x: 215, y: 245, kind: 'donut' },
+                        { x: 300, y: 540, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 195, y: 320, w: 22, h: 240 },
+                        { x: 20, y: 455, w: 175, h: 18 }
+                    ],
+                    magnets: [
+                        { x: 235, y: 215, radius: 195, strength: 880, active: true }
+                    ]
+                },
+                // 6: Water + Lava (水と溶岩) -> Dig water pocket first to turn lava into a stone bridge!
+                {
+                    ...base,
+                    heroStart: { x: 95, y: 130 },
+                    goalPlate: { x: 300, y: 665, w: 115 },
+                    treats: [
+                        { x: 185, y: 410, kind: 'candy' },
+                        { x: 280, y: 410, kind: 'donut' },
+                        { x: 300, y: 565, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 20, y: 485, w: 225, h: 18 }
+                    ],
+                    waterPockets: [
+                        { x: 255, y: 175, r: 44, count: 42 }
+                    ],
+                    lavaPockets: [
+                        { x: 165, y: 455, w: 130, h: 24, count: 28 }
+                    ]
+                },
+                // 7: Food-ball avalanche through x2 and x3 gates into Hungry Ball!
+                {
+                    ...base,
+                    subType: 'FEED_HERO',
+                    heroStart: { x: 200, y: 665 },
+                    goalPlate: null,
+                    walls: [
+                        { x: 188, y: 135, w: 24, h: 110 }
+                    ],
+                    pockets: [
+                        { x: 115, y: 170, r: 44, count: 14 },
+                        { x: 285, y: 170, r: 44, count: 14 }
+                    ],
+                    gates: [
+                        { x: 115, y: 365, w: 115, mult: 2, add: 0 },
+                        { x: 285, y: 365, w: 115, mult: 3, add: 0 }
+                    ],
+                    goalCount: 45
+                },
+                // 8: Upward Fan + Bouncy Spring Pad combo!
+                {
+                    ...base,
+                    heroStart: { x: 95, y: 130 },
+                    goalPlate: { x: 300, y: 665, w: 115 },
+                    treats: [
+                        { x: 110, y: 450, kind: 'candy' },
+                        { x: 215, y: 260, kind: 'donut' },
+                        { x: 300, y: 550, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 190, y: 340, w: 22, h: 240 },
+                        { x: 20, y: 530, w: 170, h: 18 }
+                    ],
+                    springs: [
+                        { x: 110, y: 518, w: 72, power: 680 }
+                    ],
+                    fans: [
+                        { x: 110, y: 430, dirX: 0, dirY: -1, range: 210, width: 75, power: 650 }
+                    ]
+                },
+                // 9: Double Revolving Doors pinwheel staircase
+                {
+                    ...base,
+                    heroStart: { x: 95, y: 120 },
+                    goalPlate: { x: 300, y: 665, w: 115 },
+                    treats: [
+                        { x: 145, y: 270, kind: 'candy' },
+                        { x: 255, y: 455, kind: 'donut' },
+                        { x: 300, y: 580, kind: 'strawberry' }
+                    ],
+                    turnstiles: [
+                        { x: 145, y: 270, radius: 58, speed: 1.7 },
+                        { x: 255, y: 455, radius: 58, speed: -1.7 }
+                    ]
+                },
+                // 10: Magnet + Fan air-lift puzzle
+                {
+                    ...base,
+                    heroStart: { x: 300, y: 125 },
+                    goalPlate: { x: 100, y: 665, w: 115 },
+                    treats: [
+                        { x: 200, y: 260, kind: 'candy' },
+                        { x: 100, y: 430, kind: 'donut' },
+                        { x: 100, y: 565, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 170, y: 315, w: 210, h: 18 }
+                    ],
+                    fans: [
+                        { x: 352, y: 275, dirX: -1, dirY: 0, range: 230, width: 68, power: 760 }
+                    ],
+                    magnets: [
+                        { x: 105, y: 350, radius: 175, strength: 780, active: true }
+                    ]
+                },
+                // 11: Water + Lava + Bomb Rock cavern clear
+                {
+                    ...base,
+                    heroStart: { x: 295, y: 125 },
+                    goalPlate: { x: 105, y: 665, w: 115 },
+                    treats: [
+                        { x: 200, y: 430, kind: 'candy' },
+                        { x: 105, y: 555, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 155, y: 500, w: 225, h: 18 }
+                    ],
+                    waterPockets: [
+                        { x: 135, y: 180, r: 45, count: 44 }
+                    ],
+                    lavaPockets: [
+                        { x: 215, y: 472, w: 130, h: 24, count: 28 }
+                    ],
+                    bombs: [
+                        { x: 105, y: 485, r: 18 }
+                    ]
+                },
+                // 12: Gentle slow sliding spike bar with wide safe timing
+                {
+                    ...base,
+                    heroStart: { x: 200, y: 120 },
+                    goalPlate: { x: 200, y: 665, w: 120 },
+                    treats: [
+                        { x: 110, y: 250, kind: 'candy' },
+                        { x: 290, y: 485, kind: 'donut' },
+                        { x: 200, y: 580, kind: 'strawberry' }
+                    ],
+                    spikeBars: [
+                        { x: 200, y: 375, w: 96, minX: 95, maxX: 305, speed: 68 }
+                    ]
+                },
+                // 13: Fan + Revolving Door relay
+                {
+                    ...base,
+                    heroStart: { x: 95, y: 125 },
+                    goalPlate: { x: 300, y: 665, w: 115 },
+                    treats: [
+                        { x: 210, y: 260, kind: 'candy' },
+                        { x: 270, y: 450, kind: 'donut' }
+                    ],
+                    walls: [
+                        { x: 20, y: 310, w: 200, h: 18 }
+                    ],
+                    fans: [
+                        { x: 48, y: 270, dirX: 1, dirY: 0, range: 230, width: 65, power: 750 }
+                    ],
+                    turnstiles: [
+                        { x: 270, y: 445, radius: 60, speed: 1.8 }
+                    ]
+                },
+                // 14: Food-ball flood + Side Fans into center gate!
+                {
+                    ...base,
+                    subType: 'FEED_HERO',
+                    heroStart: { x: 200, y: 665 },
+                    goalPlate: null,
+                    pockets: [
+                        { x: 105, y: 165, r: 42, count: 14 },
+                        { x: 295, y: 165, r: 42, count: 14 }
+                    ],
+                    fans: [
+                        { x: 46, y: 310, dirX: 1, dirY: 0, range: 170, width: 70, power: 680 },
+                        { x: 354, y: 310, dirX: -1, dirY: 0, range: 170, width: 70, power: 680 }
+                    ],
+                    gates: [
+                        { x: 200, y: 420, w: 135, mult: 3, add: 0 }
+                    ],
+                    goalCount: 50
+                },
+                // 15: Double Magnet sky-bridge
+                {
+                    ...base,
+                    heroStart: { x: 90, y: 130 },
+                    goalPlate: { x: 310, y: 665, w: 115 },
+                    treats: [
+                        { x: 200, y: 245, kind: 'candy' },
+                        { x: 310, y: 320, kind: 'donut' },
+                        { x: 310, y: 555, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 145, y: 340, w: 20, h: 250 },
+                        { x: 235, y: 340, w: 20, h: 250 }
+                    ],
+                    magnets: [
+                        { x: 165, y: 215, radius: 165, strength: 840, active: true },
+                        { x: 295, y: 245, radius: 175, strength: 840, active: true }
+                    ]
+                },
+                // 16: Water + Lava + Spring Pad bounce
+                {
+                    ...base,
+                    heroStart: { x: 100, y: 130 },
+                    goalPlate: { x: 300, y: 665, w: 115 },
+                    treats: [
+                        { x: 215, y: 365, kind: 'candy' },
+                        { x: 300, y: 545, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 20, y: 440, w: 195, h: 18 }
+                    ],
+                    waterPockets: [
+                        { x: 240, y: 170, r: 44, count: 44 }
+                    ],
+                    lavaPockets: [
+                        { x: 145, y: 412, w: 120, h: 24, count: 26 }
+                    ],
+                    springs: [
+                        { x: 200, y: 428, w: 64, power: 620 }
+                    ]
+                },
+                // 17: Twin Revolving Doors + Center Bomb
+                {
+                    ...base,
+                    heroStart: { x: 200, y: 120 },
+                    goalPlate: { x: 200, y: 665, w: 120 },
+                    treats: [
+                        { x: 125, y: 310, kind: 'candy' },
+                        { x: 275, y: 310, kind: 'donut' },
+                        { x: 200, y: 565, kind: 'strawberry' }
+                    ],
+                    turnstiles: [
+                        { x: 125, y: 310, radius: 55, speed: 1.8 },
+                        { x: 275, y: 310, radius: 55, speed: -1.8 }
+                    ],
+                    bombs: [
+                        { x: 200, y: 455, r: 18 }
+                    ]
+                },
+                // 18: Food-ball avalanche with Revolving Door + x4 Gate
+                {
+                    ...base,
+                    subType: 'FEED_HERO',
+                    heroStart: { x: 200, y: 665 },
+                    goalPlate: null,
+                    pockets: [
+                        { x: 200, y: 165, r: 52, count: 22 }
+                    ],
+                    turnstiles: [
+                        { x: 200, y: 310, radius: 60, speed: 1.9 }
+                    ],
+                    gates: [
+                        { x: 200, y: 455, w: 145, mult: 4, add: 0 }
+                    ],
+                    goalCount: 60
+                },
+                // 19: Triple Gimmick (Water/Lava + Fan + Magnet)
+                {
+                    ...base,
+                    heroStart: { x: 95, y: 125 },
+                    goalPlate: { x: 305, y: 665, w: 115 },
+                    treats: [
+                        { x: 215, y: 375, kind: 'candy' },
+                        { x: 305, y: 550, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 20, y: 445, w: 215, h: 18 }
+                    ],
+                    waterPockets: [
+                        { x: 255, y: 175, r: 44, count: 44 }
+                    ],
+                    lavaPockets: [
+                        { x: 155, y: 416, w: 120, h: 24, count: 26 }
+                    ],
+                    fans: [
+                        { x: 48, y: 395, dirX: 1, dirY: 0, range: 230, width: 65, power: 760 }
+                    ]
+                },
+                // 20: Grand Finale Party Stage (Springs, Turnstile, Fan, Magnet & Feast!)
+                {
+                    ...base,
+                    heroStart: { x: 100, y: 120 },
+                    goalPlate: { x: 295, y: 665, w: 125 },
+                    treats: [
+                        { x: 210, y: 240, kind: 'candy' },
+                        { x: 120, y: 430, kind: 'donut' },
+                        { x: 295, y: 555, kind: 'strawberry' }
+                    ],
+                    walls: [
+                        { x: 20, y: 310, w: 200, h: 18 },
+                        { x: 165, y: 500, w: 215, h: 18 }
+                    ],
+                    fans: [
+                        { x: 48, y: 268, dirX: 1, dirY: 0, range: 230, width: 64, power: 760 }
+                    ],
+                    turnstiles: [
+                        { x: 125, y: 415, radius: 56, speed: 1.8 }
+                    ],
+                    magnets: [
+                        { x: 305, y: 415, radius: 170, strength: 820, active: true }
+                    ]
+                }
+            ];
+
+            if (stageNum <= stages.length) {
+                return JSON.parse(JSON.stringify(stages[stageNum - 1]));
+            }
+
+            // Procedural stages 21+
+            const templateIdx = ((stageNum - 1) % 8) + 2;
+            return JSON.parse(JSON.stringify(stages[templateIdx]));
+        }
+
+        function buildDropStageConfig(stageNum) {
+            const presets = [
+                {
+                    goal: 40,
+                    gates: [
+                        { x: 130, y: 320, w: 125, mult: 2, add: 0 },
+                        { x: 270, y: 320, w: 125, mult: 3, add: 0 }
+                    ],
+                    bumpers: [{ x: 200, y: 215, r: 22 }],
+                    spinners: [],
+                    sliders: [],
+                    pins: [],
+                    spikes: []
+                },
+                {
+                    goal: 65,
+                    gates: [
+                        { x: 200, y: 270, w: 135, mult: 2, add: 0 },
+                        { x: 125, y: 465, w: 120, mult: 2, add: 0 },
+                        { x: 275, y: 465, w: 120, mult: 3, add: 0 }
+                    ],
+                    bumpers: [
+                        { x: 120, y: 365, r: 20 },
+                        { x: 280, y: 365, r: 20 }
+                    ],
+                    spinners: [{ x: 200, y: 365, len: 95, speed: 2.2 }],
+                    sliders: [],
+                    pins: [],
+                    spikes: []
+                },
+                {
+                    goal: 80,
+                    gates: [
+                        { x: 125, y: 340, w: 120, mult: 3, add: 0 },
+                        { x: 275, y: 340, w: 120, mult: 0, add: 12 }
+                    ],
+                    bumpers: [],
+                    spinners: [],
+                    sliders: [{ x: 200, y: 230, w: 100, minX: 95, maxX: 305, speed: 120 }],
+                    pins: [{ x: 200, y: 465, w: 130, open: false }],
+                    spikes: []
+                },
+                {
+                    goal: 95,
+                    gates: [
+                        { x: 120, y: 290, w: 115, mult: 2, add: 0 },
+                        { x: 280, y: 290, w: 115, mult: 3, add: 0 },
+                        { x: 200, y: 480, w: 140, mult: 2, add: 0 }
+                    ],
+                    bumpers: [
+                        { x: 200, y: 210, r: 20 },
+                        { x: 115, y: 390, r: 20 },
+                        { x: 285, y: 390, r: 20 }
+                    ],
+                    spinners: [],
+                    sliders: [],
+                    pins: [],
+                    spikes: [{ x: 200, y: 390, w: 68 }]
+                }
+            ];
+
+            if (stageNum <= presets.length) {
+                return JSON.parse(JSON.stringify(presets[stageNum - 1]));
+            }
+
+            return {
+                goal: 70 + stageNum * 10,
+                gates: [
+                    { x: 125, y: 290, w: 120, mult: 2, add: 0 },
+                    { x: 275, y: 290, w: 120, mult: 3, add: 0 },
+                    { x: 200, y: 475, w: 140, mult: 2, add: 0 }
+                ],
+                bumpers: [
+                    { x: 125, y: 385, r: 20 },
+                    { x: 275, y: 385, r: 20 }
+                ],
+                spinners: stageNum % 2 === 0 ? [{ x: 200, y: 385, len: 90, speed: 2.4 }] : [],
+                sliders: stageNum % 2 === 1 ? [{ x: 200, y: 210, w: 95, minX: 95, maxX: 305, speed: 125 }] : [],
+                pins: [],
+                spikes: stageNum % 3 === 0 ? [{ x: 200, y: 385, w: 64 }] : []
+            };
+        }
+
+        // ==========================================
+        // 6. GAME STATE & ENTITIES
+        // ==========================================
+        const STARTING_DROP_BALLS = 20;
+        const MAX_ACTIVE_BALLS = 260;
+        const BALL_PALETTE = ['#38bdf8', '#f472b6', '#facc15', '#4ade80', '#c084fc', '#fb923c'];
+
+        let gameState = 'MODE_SELECT'; // MODE_SELECT, PLAYING, STAGE_SELECT, VICTORY, FAIL
+        let digConfig = null;
+        let dropConfig = null;
+
+        let balls = [];
+        let waterDrops = [];
+        let lavaDrops = [];
+        let particles = [];
+        let gagPuffs = [];
+        let stockBalls = STARTING_DROP_BALLS;
+        let eatenCount = 0;
+        let nextGateId = 1;
+        let noBallTimer = 0;
+
+        const digHero = {
+            x: 200,
+            y: 120,
+            vx: 0,
+            vy: 0,
+            r: 20,
+            alive: true,
+            scaleX: 1,
+            scaleY: 1,
+            mouthOpen: 0.25,
+            chompTimer: 0,
+            burpTimer: 0,
+            eyeLookX: 0,
+            eyeLookY: 2,
+            happyTimer: 0,
+            treatsCollected: 0
+        };
+
+        const spawner = {
+            x: VW / 2,
+            y: 105,
+            isDragging: false,
+            dropQueue: 0,
+            dropTimer: 0
+        };
+
+        const dropMonster = {
+            x: VW / 2,
+            y: 660,
+            baseRadius: 48,
+            scaleX: 1,
+            scaleY: 1,
+            mouthOpen: 0.25,
+            chompTimer: 0,
+            burpTimer: 0,
+            eyeLookX: 0,
+            eyeLookY: -2,
+            happyTimer: 0
+        };
+
+        function spawnBall(x, y, vx = 0, vy = 0, passedGates = null) {
+            if (balls.length >= MAX_ACTIVE_BALLS) return null;
+            const b = {
+                x,
+                y,
+                vx,
+                vy,
+                r: 6.5,
+                color: BALL_PALETTE[Math.floor(Math.random() * BALL_PALETTE.length)],
+                passedGates: passedGates ? new Set(passedGates) : new Set()
+            };
+            balls.push(b);
+            return b;
+        }
+
+        function spawnParticles(x, y, color, count = 10, speed = 130) {
+            for (let i = 0; i < count; i++) {
+                if (particles.length > 260) break;
+                const ang = Math.random() * Math.PI * 2;
+                const spd = (0.35 + Math.random() * 0.85) * speed;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    r: 2 + Math.random() * 3.2,
+                    color,
+                    alpha: 1,
+                    life: 0.35 + Math.random() * 0.25
+                });
+            }
+        }
+
+        function triggerFartGag(x, y, vx = 0) {
+            if (!sfx.playFart()) return;
+            const dirX = vx >= 0 ? -1 : 1;
+            for (let i = 0; i < 6; i++) {
+                gagPuffs.push({
+                    kind: 'fart',
+                    x: x + dirX * (8 + i * 3),
+                    y: y + 4 + (Math.random() - 0.5) * 8,
+                    vx: dirX * (35 + Math.random() * 45),
+                    vy: -12 + (Math.random() - 0.5) * 24,
+                    r: 6 + Math.random() * 7,
+                    life: 0.65 + Math.random() * 0.25,
+                    maxLife: 0.85
+                });
+            }
+        }
+
+        function triggerBurpGag(heroObj) {
+            if (!sfx.playBurp()) return;
+            heroObj.burpTimer = 0.55;
+            heroObj.scaleX = 1.28;
+            heroObj.scaleY = 0.78;
+            for (let i = 0; i < 7; i++) {
+                gagPuffs.push({
+                    kind: 'burp',
+                    x: heroObj.x + (Math.random() - 0.5) * 18,
+                    y: heroObj.y - heroObj.r * 0.25,
+                    vx: (Math.random() - 0.5) * 38,
+                    vy: -45 - Math.random() * 45,
+                    r: 4 + Math.random() * 5,
+                    life: 0.7 + Math.random() * 0.3,
+                    maxLife: 0.95
+                });
+            }
+        }
+
+        // ==========================================
+        // 7. INITIALIZE STAGES
+        // ==========================================
+        function updateHUD() {
+            const st = saveData.mode === 'DIG' ? saveData.digStage : saveData.dropStage;
+            document.getElementById('hud-stage').textContent = st;
+        }
+
+        function initDigStage(stageNum) {
+            digConfig = buildDigStageConfig(stageNum);
+            nextGateId = 1;
+            digConfig.gates.forEach(g => {
+                g.id = nextGateId++;
+                g.pulse = 0;
+            });
+            digConfig.bombs.forEach(b => { b.exploded = false; });
+            digConfig.treats.forEach(t => { t.eaten = false; });
+            digConfig.turnstiles.forEach(ts => { ts.angle = 0; });
+            digConfig.springs.forEach(sp => { sp.anim = 0; });
+            digConfig.fans.forEach(fn => { fn.bladeAngle = 0; });
+
+            balls = [];
+            waterDrops = [];
+            lavaDrops = [];
+            particles = [];
+            gagPuffs = [];
+            eatenCount = 0;
+            noBallTimer = 0;
+
+            terrainGrid.fill(1);
+            carveRectInTerrain(0, 0, VW, TOP_BAR_H + 8, 0);
+
+            // Carve starting pocket for Hungry Ball
+            digHero.x = digConfig.heroStart.x;
+            digHero.y = digConfig.heroStart.y;
+            digHero.vx = 0;
+            digHero.vy = 0;
+            digHero.r = digConfig.subType === 'FEED_HERO' ? 38 : 20;
+            digHero.alive = true;
+            digHero.scaleX = 1;
+            digHero.scaleY = 1;
+            digHero.mouthOpen = 0.25;
+            digHero.chompTimer = 0;
+            digHero.burpTimer = 0;
+            digHero.happyTimer = 0;
+            digHero.treatsCollected = 0;
+
+            carveCircleInTerrain(digHero.x, digHero.y, digHero.r + 12, false);
+
+            // Carve pockets around treats & goal plate
+            for (const tr of digConfig.treats) {
+                carveCircleInTerrain(tr.x, tr.y, 18, false);
+            }
+            if (digConfig.goalPlate) {
+                carveRectInTerrain(
+                    digConfig.goalPlate.x - digConfig.goalPlate.w * 0.55,
+                    digConfig.goalPlate.y - 46,
+                    digConfig.goalPlate.w * 1.1,
+                    66,
+                    0
+                );
+            }
+
+            // Carve pockets & spawn food balls for Type B
+            for (const pk of digConfig.pockets) {
+                carveCircleInTerrain(pk.x, pk.y, pk.r, false);
+                for (let i = 0; i < pk.count; i++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const dist = Math.random() * (pk.r - 12);
+                    spawnBall(pk.x + Math.cos(ang) * dist, pk.y + Math.sin(ang) * dist);
+                }
+            }
+
+            // Carve water pockets & spawn blue water droplets
+            for (const wp of digConfig.waterPockets) {
+                carveCircleInTerrain(wp.x, wp.y, wp.r, false);
+                for (let i = 0; i < wp.count; i++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const dist = Math.random() * (wp.r - 10);
+                    waterDrops.push({
+                        x: wp.x + Math.cos(ang) * dist,
+                        y: wp.y + Math.sin(ang) * dist,
+                        vx: 0,
+                        vy: 0,
+                        r: 6
+                    });
+                }
+            }
+
+            // Carve lava basins & spawn glowing lava droplets
+            for (const lp of digConfig.lavaPockets) {
+                carveRectInTerrain(lp.x - lp.w * 0.5, lp.y - lp.h * 0.5, lp.w, lp.h, 0);
+                for (let i = 0; i < lp.count; i++) {
+                    lavaDrops.push({
+                        x: lp.x - lp.w * 0.42 + (i / Math.max(1, lp.count - 1)) * (lp.w * 0.84),
+                        y: lp.y + (Math.random() - 0.5) * 6,
+                        vx: 0,
+                        vy: 0,
+                        r: 7
+                    });
+                }
+            }
+
+            // Carve clear space around fans, turnstiles, magnets, springs, spike bars, gates & bombs
+            for (const fn of digConfig.fans) {
+                carveCircleInTerrain(fn.x, fn.y, 34, false);
+            }
+            for (const ts of digConfig.turnstiles) {
+                carveCircleInTerrain(ts.x, ts.y, ts.radius + 8, false);
+            }
+            for (const mg of digConfig.magnets) {
+                carveCircleInTerrain(mg.x, mg.y, 30, false);
+            }
+            for (const sp of digConfig.springs) {
+                carveRectInTerrain(sp.x - sp.w * 0.55, sp.y - 26, sp.w * 1.1, 34, 0);
+            }
+            for (const sb of digConfig.spikeBars) {
+                carveRectInTerrain(sb.minX - sb.w * 0.5 - 8, sb.y - 22, (sb.maxX - sb.minX) + sb.w + 16, 42, 0);
+            }
+            for (const g of digConfig.gates) {
+                carveRectInTerrain(g.x - g.w * 0.55, g.y - 18, g.w * 1.1, 36, 0);
+            }
+            for (const bm of digConfig.bombs) {
+                carveCircleInTerrain(bm.x, bm.y, bm.r + 6, false);
+            }
+
+            sandDirty = true;
+            updateHUD();
+        }
+
+        function initDropStage(stageNum) {
+            dropConfig = buildDropStageConfig(stageNum);
+            nextGateId = 1;
+            dropConfig.gates.forEach(g => {
+                g.id = nextGateId++;
+                g.pulse = 0;
+            });
+            dropConfig.bumpers.forEach(b => { b.pulse = 0; });
+            dropConfig.pins.forEach(p => { p.anim = p.open ? 1 : 0; });
+
+            balls = [];
+            waterDrops = [];
+            lavaDrops = [];
+            particles = [];
+            gagPuffs = [];
+            stockBalls = STARTING_DROP_BALLS;
+            eatenCount = 0;
+            noBallTimer = 0;
+
+            spawner.x = VW / 2;
+            spawner.dropQueue = 0;
+            spawner.dropTimer = 0;
+
+            dropMonster.scaleX = 1;
+            dropMonster.scaleY = 1;
+            dropMonster.mouthOpen = 0.25;
+            dropMonster.burpTimer = 0;
+            dropMonster.happyTimer = 0;
+
+            updateHUD();
+        }
+
+        function startCurrentModeStage() {
+            hideAllOverlays();
+            gameState = 'PLAYING';
+            if (saveData.mode === 'DIG') {
+                initDigStage(saveData.digStage);
+            } else {
+                initDropStage(saveData.dropStage);
+            }
+        }
+
+        // ==========================================
+        // 8. OVERLAY NAVIGATION
+        // ==========================================
+        const screenModes = document.getElementById('screen-modes');
+        const screenStages = document.getElementById('screen-stages');
+        const screenResult = document.getElementById('screen-result');
+        const soundBtn = document.getElementById('btn-sound-toggle');
+
+        function updateSoundButtonIcon() {
+            soundBtn.textContent = sfx.muted ? '🔇' : '🔊';
+        }
+        updateSoundButtonIcon();
+
+        function hideAllOverlays() {
+            screenModes.classList.add('hidden');
+            screenStages.classList.add('hidden');
+            screenResult.classList.add('hidden');
+        }
+
+        function openModeSelectScreen() {
+            hideAllOverlays();
+            gameState = 'MODE_SELECT';
+            screenModes.classList.remove('hidden');
+        }
+
+        function openStageSelectScreen() {
+            hideAllOverlays();
+            gameState = 'STAGE_SELECT';
+            const grid = document.getElementById('stage-grid');
+            grid.innerHTML = '';
+
+            const isDig = saveData.mode === 'DIG';
+            const currentSt = isDig ? saveData.digStage : saveData.dropStage;
+            const maxSt = Math.max(isDig ? 20 : 15, isDig ? saveData.maxDigStage : saveData.maxDropStage);
+
+            document.getElementById('stage-modal-title').textContent = isDig ? '⛏️ 穴掘りステージ' : '🔮 増殖ステージ';
+
+            for (let i = 1; i <= maxSt; i++) {
+                const btn = document.createElement('button');
+                const isCurrent = i === currentSt;
+                const icon = isDig ? DIG_STAGE_ICONS[(i - 1) % DIG_STAGE_ICONS.length] : '🔮';
+                btn.className = isCurrent
+                    ? 'h-16 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-white text-slate-950 font-black flex flex-col items-center justify-center shadow-md active:scale-95'
+                    : 'h-16 rounded-2xl bg-slate-800 border-2 border-slate-600 text-white font-black flex flex-col items-center justify-center active:scale-95';
+                btn.innerHTML = `<span class="text-xl leading-none">${i}</span><span class="text-sm mt-0.5 leading-none">${icon}</span>`;
+                btn.addEventListener('click', () => {
+                    sfx.init();
+                    sfx.playPopButton();
+                    if (isDig) saveData.digStage = i;
+                    else saveData.dropStage = i;
+                    persistSave();
+                    startCurrentModeStage();
+                });
+                grid.appendChild(btn);
+            }
+
+            screenStages.classList.remove('hidden');
+        }
+
+        function showResultScreen(isVictory) {
+            hideAllOverlays();
+            const emojiEl = document.getElementById('result-emoji');
+            const titleEl = document.getElementById('result-title');
+            const btnEl = document.getElementById('btn-result-action');
+
+            if (isVictory) {
+                emojiEl.textContent = '🎉';
+                titleEl.textContent = 'クリア！';
+                titleEl.className = 'text-4xl font-black text-amber-300 drop-shadow';
+                btnEl.textContent = 'つぎへ ▶';
+                btnEl.className = 'btn-kid-big bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-emerald-200 shadow-[0_5px_0_#065f46] text-slate-950 text-2xl';
+            } else {
+                emojiEl.textContent = '😵';
+                titleEl.textContent = 'もういっかい！';
+                titleEl.className = 'text-3xl font-black text-rose-400 drop-shadow';
+                btnEl.textContent = 'やりなおし ↻';
+                btnEl.className = 'btn-kid-big bg-gradient-to-b from-rose-400 to-rose-600 border-2 border-rose-200 shadow-[0_5px_0_#881337] text-white text-2xl';
+            }
+
+            screenResult.classList.remove('hidden');
+        }
+
+        function triggerStageVictory() {
+            if (gameState !== 'PLAYING') return;
+            gameState = 'VICTORY';
+            sfx.playVictory();
+
+            if (saveData.mode === 'DIG') {
+                digHero.happyTimer = 3.0;
+                setTimeout(() => {
+                    if (gameState === 'VICTORY') triggerBurpGag(digHero);
+                }, 300);
+                saveData.digStage += 1;
+                if (saveData.digStage > saveData.maxDigStage) saveData.maxDigStage = saveData.digStage;
+            } else {
+                dropMonster.happyTimer = 3.0;
+                setTimeout(() => {
+                    if (gameState === 'VICTORY') triggerBurpGag(dropMonster);
+                }, 300);
+                saveData.dropStage += 1;
+                if (saveData.dropStage > saveData.maxDropStage) saveData.maxDropStage = saveData.dropStage;
+            }
+
+            persistSave();
+            updateHUD();
+
+            setTimeout(() => {
+                showResultScreen(true);
+            }, 950);
+        }
+
+        function triggerStageFail() {
+            if (gameState !== 'PLAYING') return;
+            gameState = 'FAIL';
+            sfx.playSpikePop();
+            setTimeout(() => {
+                showResultScreen(false);
+            }, 650);
+        }
+
+        // ==========================================
+        // 9. POINTER INPUT (DIGGING, MAGNET TOGGLE & DROPPING)
+        // ==========================================
+        let isPointerDown = false;
+        let lastDigPos = null;
+
+        function handlePointerDown(clientX, clientY) {
+            sfx.init();
+            if (gameState !== 'PLAYING') return;
+            const pt = screenToVirtual(clientX, clientY);
+            if (pt.y < TOP_BAR_H) return;
+
+            if (saveData.mode === 'DIG') {
+                // Check if user tapped a Horseshoe Magnet to toggle ON/OFF
+                for (const mg of digConfig.magnets) {
+                    if (Math.hypot(pt.x - mg.x, pt.y - mg.y) < 34) {
+                        mg.active = !mg.active;
+                        sfx.playMagnetClick(mg.active);
+                        spawnParticles(mg.x, mg.y, mg.active ? '#f43f5e' : '#94a3b8', 10, 110);
+                        return;
+                    }
+                }
+
+                isPointerDown = true;
+                lastDigPos = pt;
+                carveCircleInTerrain(pt.x, pt.y, 26, true);
+            } else {
+                isPointerDown = true;
+                for (const p of dropConfig.pins) {
+                    if (Math.abs(pt.x - p.x) < p.w * 0.6 && Math.abs(pt.y - p.y) < 28) {
+                        p.open = !p.open;
+                        sfx.playPinToggle();
+                        return;
+                    }
+                }
+                spawner.isDragging = true;
+                spawner.x = Math.max(40, Math.min(VW - 40, pt.x));
+            }
+        }
+
+        function handlePointerMove(clientX, clientY) {
+            if (!isPointerDown || gameState !== 'PLAYING') return;
+            const pt = screenToVirtual(clientX, clientY);
+
+            if (saveData.mode === 'DIG') {
+                if (lastDigPos) {
+                    const dist = Math.hypot(pt.x - lastDigPos.x, pt.y - lastDigPos.y);
+                    const steps = Math.max(1, Math.ceil(dist / 8));
+                    for (let i = 1; i <= steps; i++) {
+                        const t = i / steps;
+                        carveCircleInTerrain(
+                            lastDigPos.x + (pt.x - lastDigPos.x) * t,
+                            lastDigPos.y + (pt.y - lastDigPos.y) * t,
+                            26,
+                            i === steps
+                        );
+                    }
+                }
+                lastDigPos = pt;
+            } else if (spawner.isDragging) {
+                spawner.x = Math.max(40, Math.min(VW - 40, pt.x));
+            }
+        }
+
+        function handlePointerUp() {
+            if (!isPointerDown) return;
+            isPointerDown = false;
+            lastDigPos = null;
+
+            if (saveData.mode === 'DROP' && spawner.isDragging) {
+                spawner.isDragging = false;
+                if (gameState === 'PLAYING' && stockBalls > 0) {
+                    const batch = Math.min(stockBalls, 5);
+                    stockBalls -= batch;
+                    spawner.dropQueue += batch;
+                }
+            }
+        }
+
+        canvas.addEventListener('mousedown', e => handlePointerDown(e.clientX, e.clientY));
+        window.addEventListener('mousemove', e => handlePointerMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', handlePointerUp);
+
+        canvas.addEventListener('touchstart', e => {
+            if (e.touches.length > 0) {
+                handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+        window.addEventListener('touchmove', e => {
+            if (e.touches.length > 0) {
+                handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+        window.addEventListener('touchend', handlePointerUp);
+
+        // ==========================================
+        // 10. PHYSICS UPDATE (GIMMICKS, FLUIDS & COLLISIONS)
+        // ==========================================
+        function resolveCircleCollisions(list, restitution = 0.5) {
+            const n = list.length;
+            for (let i = 0; i < n; i++) {
+                const a = list[i];
+                for (let j = i + 1; j < n; j++) {
+                    const b = list[j];
+                    const dx = b.x - a.x;
+                    const dy = b.y - a.y;
+                    const minDist = a.r + b.r;
+                    const dSq = dx * dx + dy * dy;
+                    if (dSq > 0.0001 && dSq < minDist * minDist) {
+                        const d = Math.sqrt(dSq);
+                        const overlap = (minDist - d) * 0.5;
+                        const nx = dx / d;
+                        const ny = dy / d;
+                        a.x -= nx * overlap;
+                        a.y -= ny * overlap;
+                        b.x += nx * overlap;
+                        b.y += ny * overlap;
+
+                        const rvx = b.vx - a.vx;
+                        const rvy = b.vy - a.vy;
+                        const vn = rvx * nx + rvy * ny;
+                        if (vn < 0) {
+                            const imp = vn * restitution;
+                            a.vx += imp * nx;
+                            a.vy += imp * ny;
+                            b.vx -= imp * nx;
+                            b.vy -= imp * ny;
+                        }
+                    }
+                }
+            }
+        }
+
+        function applyGimmickForcesToBody(body, dt, isHero = false) {
+            // 1. Fans (扇風機)
+            for (const fn of digConfig.fans) {
+                const relX = body.x - fn.x;
+                const relY = body.y - fn.y;
+                const along = relX * fn.dirX + relY * fn.dirY;
+                const perp = Math.abs(-relX * fn.dirY + relY * fn.dirX);
+                if (along > -10 && along < fn.range && perp < fn.width * 0.6) {
+                    const falloff = 1 - (along / fn.range) * 0.35;
+                    body.vx += fn.dirX * fn.power * falloff * dt;
+                    body.vy += fn.dirY * fn.power * falloff * dt;
+                    if (isHero) sfx.playFanWhoosh();
+                }
+            }
+
+            // 2. Horseshoe Magnets (マグネット)
+            for (const mg of digConfig.magnets) {
+                if (!mg.active) continue;
+                const dx = mg.x - body.x;
+                const dy = mg.y - body.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 8 && dist < mg.radius) {
+                    const pull = (1 - dist / mg.radius) * 0.65 + 0.35;
+                    body.vx += (dx / dist) * mg.strength * pull * dt;
+                    body.vy += (dy / dist) * mg.strength * pull * dt;
+                    // Dampen orbit slightly so body settles cleanly near magnet
+                    body.vx *= 0.965;
+                    body.vy *= 0.965;
+                }
+            }
+
+            // 3. Revolving Doors / 4-Blade Turnstiles (回転扉)
+            for (const ts of digConfig.turnstiles) {
+                const dx = body.x - ts.x;
+                const dy = body.y - ts.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < ts.radius + body.r + 12) {
+                    // Check each of the 4 blades
+                    for (let b = 0; b < 4; b++) {
+                        const ang = ts.angle + (b * Math.PI) / 2;
+                        const bx = Math.cos(ang);
+                        const by = Math.sin(ang);
+                        const segLen = ts.radius;
+                        const proj = Math.max(0, Math.min(segLen, dx * bx + dy * by));
+                        const cx = ts.x + bx * proj;
+                        const cy = ts.y + by * proj;
+                        const pdx = body.x - cx;
+                        const pdy = body.y - cy;
+                        const pDist = Math.hypot(pdx, pdy);
+                        const minD = body.r + 6;
+                        if (pDist < minD) {
+                            const nx = pDist > 0.01 ? pdx / pDist : -by;
+                            const ny = pDist > 0.01 ? pdy / pDist : bx;
+                            body.x = cx + nx * minD;
+                            body.y = cy + ny * minD;
+                            // Tangential paddle sweep velocity
+                            const tanX = -by * ts.speed * proj;
+                            const tanY = bx * ts.speed * proj;
+                            body.vx = body.vx * 0.5 + tanX * 0.85 + nx * 65;
+                            body.vy = body.vy * 0.5 + tanY * 0.85 + ny * 65;
+                        }
+                    }
+                }
+            }
+
+            // 4. Bouncy Spring Pads (トランポリンバネ)
+            for (const sp of digConfig.springs) {
+                if (Math.abs(body.x - sp.x) < sp.w * 0.55 + body.r * 0.5 &&
+                    Math.abs(body.y - sp.y) < 14 + body.r) {
+                    body.y = sp.y - 14 - body.r;
+                    body.vy = -sp.power;
+                    sp.anim = 1;
+                    if (isHero) {
+                        sfx.playSpringBoing();
+                        digHero.scaleX = 0.76;
+                        digHero.scaleY = 1.3;
+                        if (Math.random() < 0.45) triggerFartGag(body.x, body.y, body.vx);
+                    }
+                }
+            }
+        }
+
+        function triggerBombExplosion(bomb) {
+            if (bomb.exploded) return;
+            bomb.exploded = true;
+            sfx.playExplosion();
+            carveCircleInTerrain(bomb.x, bomb.y, 82, false);
+            spawnParticles(bomb.x, bomb.y, '#f97316', 24, 240);
+            spawnParticles(bomb.x, bomb.y, '#fde047', 16, 190);
+        }
+
+        function updateFluidsAndReaction(dt) {
+            // Update Water droplets
+            for (let i = waterDrops.length - 1; i >= 0; i--) {
+                const w = waterDrops[i];
+                w.vy += 520 * dt;
+                w.vx *= 0.98;
+                w.x += w.vx * dt;
+                w.y += w.vy * dt;
+
+                if (w.x < 24 + w.r) { w.x = 24 + w.r; w.vx = Math.abs(w.vx) * 0.4; }
+                if (w.x > VW - 24 - w.r) { w.x = VW - 24 - w.r; w.vx = -Math.abs(w.vx) * 0.4; }
+                if (w.y > VH - 20) { waterDrops.splice(i, 1); continue; }
+
+                const hit = sampleTerrainNormalAndPenetration(w.x, w.y, w.r);
+                if (hit) {
+                    w.x += hit.nx * hit.depth;
+                    w.y += hit.ny * hit.depth;
+                    const vn = w.vx * hit.nx + w.vy * hit.ny;
+                    if (vn < 0) {
+                        w.vx -= 1.05 * vn * hit.nx;
+                        w.vy -= 1.05 * vn * hit.ny;
+                        // Fluid lateral spread
+                        w.vx += (Math.random() - 0.5) * 45;
+                    }
+                }
+
+                for (const wall of digConfig.walls) {
+                    const cx = Math.max(wall.x, Math.min(w.x, wall.x + wall.w));
+                    const cy = Math.max(wall.y, Math.min(w.y, wall.y + wall.h));
+                    const dx = w.x - cx;
+                    const dy = w.y - cy;
+                    if (dx * dx + dy * dy < w.r * w.r) {
+                        const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+                        w.x += (dx / d) * (w.r - d);
+                        w.y += (dy / d) * (w.r - d);
+                        w.vy = 0;
+                        w.vx += (Math.random() - 0.5) * 60;
+                    }
+                }
+
+                // Check Water + Lava reaction -> turns lava into solid cobblestone!
+                let reacted = false;
+                for (let j = lavaDrops.length - 1; j >= 0; j--) {
+                    const lv = lavaDrops[j];
+                    if (Math.hypot(w.x - lv.x, w.y - lv.y) < w.r + lv.r + 4) {
+                        setTerrainCircle(lv.x, lv.y, 13, 2);
+                        sfx.playSizzle();
+                        spawnParticles(lv.x, lv.y, '#f8fafc', 10, 120);
+                        lavaDrops.splice(j, 1);
+                        waterDrops.splice(i, 1);
+                        reacted = true;
+                        break;
+                    }
+                }
+                if (reacted) continue;
+            }
+
+            // Update Lava droplets
+            for (let i = lavaDrops.length - 1; i >= 0; i--) {
+                const lv = lavaDrops[i];
+                lv.vy += 450 * dt;
+                lv.vx *= 0.94;
+                lv.x += lv.vx * dt;
+                lv.y += lv.vy * dt;
+
+                if (lv.x < 24 + lv.r) { lv.x = 24 + lv.r; lv.vx = Math.abs(lv.vx) * 0.2; }
+                if (lv.x > VW - 24 - lv.r) { lv.x = VW - 24 - lv.r; lv.vx = -Math.abs(lv.vx) * 0.2; }
+                if (lv.y > VH - 20) { lavaDrops.splice(i, 1); continue; }
+
+                const hit = sampleTerrainNormalAndPenetration(lv.x, lv.y, lv.r);
+                if (hit) {
+                    lv.x += hit.nx * hit.depth;
+                    lv.y += hit.ny * hit.depth;
+                    const vn = lv.vx * hit.nx + lv.vy * hit.ny;
+                    if (vn < 0) {
+                        lv.vx -= 1.02 * vn * hit.nx;
+                        lv.vy -= 1.02 * vn * hit.ny;
+                    }
+                }
+
+                for (const wall of digConfig.walls) {
+                    const cx = Math.max(wall.x, Math.min(lv.x, wall.x + wall.w));
+                    const cy = Math.max(wall.y, Math.min(lv.y, wall.y + wall.h));
+                    const dx = lv.x - cx;
+                    const dy = lv.y - cy;
+                    if (dx * dx + dy * dy < lv.r * lv.r) {
+                        const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+                        lv.x += (dx / d) * (lv.r - d);
+                        lv.y += (dy / d) * (lv.r - d);
+                        lv.vy = 0;
+                    }
+                }
+            }
+
+            resolveCircleCollisions(waterDrops, 0.2);
+            resolveCircleCollisions(lavaDrops, 0.15);
+        }
+
+        function updateDigPhysics(dt) {
+            // Animate gimmicks
+            for (const fn of digConfig.fans) {
+                fn.bladeAngle = (fn.bladeAngle || 0) + 16 * dt;
+            }
+            for (const ts of digConfig.turnstiles) {
+                ts.angle = (ts.angle || 0) + ts.speed * dt;
+            }
+            for (const sp of digConfig.springs) {
+                if (sp.anim > 0) sp.anim = Math.max(0, sp.anim - dt * 4);
+            }
+            for (const sb of digConfig.spikeBars) {
+                sb.x += sb.speed * dt;
+                if (sb.x < sb.minX) {
+                    sb.x = sb.minX;
+                    sb.speed = Math.abs(sb.speed);
+                } else if (sb.x > sb.maxX) {
+                    sb.x = sb.maxX;
+                    sb.speed = -Math.abs(sb.speed);
+                }
+            }
+
+            updateFluidsAndReaction(dt);
+
+            // Type A: Guide Hungry Ball to Feast Cake Plate
+            if (digConfig.subType === 'GUIDE_HERO' && digHero.alive) {
+                digHero.vy += 510 * dt;
+                digHero.vx *= 0.992;
+
+                applyGimmickForcesToBody(digHero, dt, true);
+
+                // Gentle buoyancy when swimming in water droplets
+                for (const w of waterDrops) {
+                    const d = Math.hypot(digHero.x - w.x, digHero.y - w.y);
+                    if (d < digHero.r + w.r + 4) {
+                        digHero.vy -= 420 * dt;
+                        digHero.vx += w.vx * 0.04;
+                        sfx.playSplash();
+                        break;
+                    }
+                }
+
+                digHero.x += digHero.vx * dt;
+                digHero.y += digHero.vy * dt;
+
+                // Side wall boundaries
+                if (digHero.x < 24 + digHero.r) {
+                    digHero.x = 24 + digHero.r;
+                    digHero.vx = Math.abs(digHero.vx) * 0.35;
+                } else if (digHero.x > VW - 24 - digHero.r) {
+                    digHero.x = VW - 24 - digHero.r;
+                    digHero.vx = -Math.abs(digHero.vx) * 0.35;
+                }
+
+                // Sand & Cooled Stone collision
+                const hit = sampleTerrainNormalAndPenetration(digHero.x, digHero.y, digHero.r);
+                if (hit) {
+                    digHero.x += hit.nx * hit.depth;
+                    digHero.y += hit.ny * hit.depth;
+                    const vn = digHero.vx * hit.nx + digHero.vy * hit.ny;
+                    if (vn < 0) {
+                        if (vn < -190 && Math.random() < 0.5) {
+                            triggerFartGag(digHero.x, digHero.y, digHero.vx);
+                        }
+                        const bounce = vn < -140 ? 0.24 : 0.05;
+                        digHero.vx -= (1 + bounce) * vn * hit.nx;
+                        digHero.vy -= (1 + bounce) * vn * hit.ny;
+                        digHero.vx *= 0.985;
+                    }
+                }
+
+                if (Math.hypot(digHero.vx, digHero.vy) > 140 && Math.random() < 0.0022) {
+                    triggerFartGag(digHero.x, digHero.y, digHero.vx);
+                }
+
+                // Stone wall collisions
+                for (const w of digConfig.walls) {
+                    const closestX = Math.max(w.x, Math.min(digHero.x, w.x + w.w));
+                    const closestY = Math.max(w.y, Math.min(digHero.y, w.y + w.h));
+                    const dx = digHero.x - closestX;
+                    const dy = digHero.y - closestY;
+                    const dSq = dx * dx + dy * dy;
+                    if (dSq < digHero.r * digHero.r) {
+                        const d = Math.sqrt(dSq) || 0.01;
+                        const nx = dx / d;
+                        const ny = dy / d;
+                        digHero.x += nx * (digHero.r - d);
+                        digHero.y += ny * (digHero.r - d);
+                        const vn = digHero.vx * nx + digHero.vy * ny;
+                        if (vn < 0) {
+                            digHero.vx -= 1.15 * vn * nx;
+                            digHero.vy -= 1.15 * vn * ny;
+                        }
+                    }
+                }
+
+                // Bomb rock collision
+                for (const bm of digConfig.bombs) {
+                    if (!bm.exploded && Math.hypot(digHero.x - bm.x, digHero.y - bm.y) < digHero.r + bm.r) {
+                        triggerBombExplosion(bm);
+                    }
+                }
+
+                // Active Lava hazard check
+                for (const lv of lavaDrops) {
+                    if (Math.hypot(digHero.x - lv.x, digHero.y - lv.y) < digHero.r + lv.r - 3) {
+                        digHero.alive = false;
+                        spawnParticles(digHero.x, digHero.y, '#fb923c', 22, 180);
+                        triggerStageFail();
+                        return;
+                    }
+                }
+
+                // Spike bar hazard check
+                for (const sb of digConfig.spikeBars) {
+                    if (Math.abs(digHero.x - sb.x) < sb.w * 0.46 + digHero.r * 0.65 &&
+                        Math.abs(digHero.y - sb.y) < 14 + digHero.r * 0.65) {
+                        digHero.alive = false;
+                        spawnParticles(digHero.x, digHero.y, '#fb7185', 22, 180);
+                        triggerStageFail();
+                        return;
+                    }
+                }
+
+                // Collect sweets along the way
+                let nearestTreat = null;
+                let nearestDist = 999;
+                for (const tr of digConfig.treats) {
+                    if (tr.eaten) continue;
+                    const d = Math.hypot(digHero.x - tr.x, digHero.y - tr.y);
+                    if (d < nearestDist) {
+                        nearestDist = d;
+                        nearestTreat = tr;
+                    }
+                    if (d < digHero.r + 18) {
+                        tr.eaten = true;
+                        digHero.treatsCollected++;
+                        digHero.chompTimer = 0.18;
+                        digHero.scaleX = 1.25;
+                        digHero.scaleY = 0.8;
+                        sfx.playChomp();
+                        spawnParticles(tr.x, tr.y, '#fde047', 14, 140);
+                        if (Math.random() < 0.42) {
+                            setTimeout(() => triggerBurpGag(digHero), 150);
+                        }
+                    }
+                }
+
+                // Check Goal Cake Plate
+                if (digConfig.goalPlate) {
+                    const gp = digConfig.goalPlate;
+                    if (Math.abs(digHero.x - gp.x) < gp.w * 0.55 &&
+                        Math.abs(digHero.y - (gp.y - 18)) < 38) {
+                        spawnParticles(gp.x, gp.y - 15, '#fde047', 26, 180);
+                        triggerStageVictory();
+                        return;
+                    }
+                }
+
+                // Fall off bottom check
+                if (digHero.y > VH + 30) {
+                    digHero.alive = false;
+                    triggerStageFail();
+                    return;
+                }
+
+                // Animate Hungry Ball face
+                digHero.scaleX += (1 - digHero.scaleX) * Math.min(1, dt * 14);
+                digHero.scaleY += (1 - digHero.scaleY) * Math.min(1, dt * 14);
+                if (digHero.burpTimer > 0) {
+                    digHero.burpTimer -= dt;
+                    digHero.mouthOpen = 0.95;
+                } else if (nearestTreat && nearestDist < 135) {
+                    digHero.mouthOpen = 0.88;
+                    const ang = Math.atan2(nearestTreat.y - digHero.y, nearestTreat.x - digHero.x);
+                    digHero.eyeLookX = Math.cos(ang) * 3.2;
+                    digHero.eyeLookY = Math.sin(ang) * 3.2;
+                } else {
+                    digHero.mouthOpen = 0.22;
+                    digHero.eyeLookX = Math.max(-3, Math.min(3, digHero.vx * 0.02));
+                    digHero.eyeLookY = 2;
+                }
+            }
+
+            // Update food balls in Type B
+            const newlySpawned = [];
+            let closestBallDist = 999;
+
+            for (let i = balls.length - 1; i >= 0; i--) {
+                const b = balls[i];
+                b.vy += 540 * dt;
+                applyGimmickForcesToBody(b, dt, false);
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+
+                if (b.x < 24 + b.r) {
+                    b.x = 24 + b.r;
+                    b.vx = Math.abs(b.vx) * 0.45;
+                } else if (b.x > VW - 24 - b.r) {
+                    b.x = VW - 24 - b.r;
+                    b.vx = -Math.abs(b.vx) * 0.45;
+                }
+
+                const hit = sampleTerrainNormalAndPenetration(b.x, b.y, b.r);
+                if (hit) {
+                    b.x += hit.nx * hit.depth;
+                    b.y += hit.ny * hit.depth;
+                    const vn = b.vx * hit.nx + b.vy * hit.ny;
+                    if (vn < 0) {
+                        b.vx -= 1.15 * vn * hit.nx;
+                        b.vy -= 1.15 * vn * hit.ny;
+                        b.vx *= 0.96;
+                    }
+                }
+
+                for (const w of digConfig.walls) {
+                    const cx = Math.max(w.x, Math.min(b.x, w.x + w.w));
+                    const cy = Math.max(w.y, Math.min(b.y, w.y + w.h));
+                    const dx = b.x - cx;
+                    const dy = b.y - cy;
+                    const dSq = dx * dx + dy * dy;
+                    if (dSq < b.r * b.r) {
+                        const d = Math.sqrt(dSq) || 0.01;
+                        const nx = dx / d;
+                        const ny = dy / d;
+                        b.x += nx * (b.r - d);
+                        b.y += ny * (b.r - d);
+                        const vn = b.vx * nx + b.vy * ny;
+                        if (vn < 0) {
+                            b.vx -= 1.25 * vn * nx;
+                            b.vy -= 1.25 * vn * ny;
+                        }
+                    }
+                }
+
+                for (const bm of digConfig.bombs) {
+                    if (!bm.exploded && Math.hypot(b.x - bm.x, b.y - bm.y) < b.r + bm.r) {
+                        triggerBombExplosion(bm);
+                    }
+                }
+
+                let destroyed = false;
+                for (const sb of digConfig.spikeBars) {
+                    if (Math.abs(b.x - sb.x) < sb.w * 0.5 && Math.abs(b.y - sb.y) < 14) {
+                        sfx.playSpikePop();
+                        spawnParticles(b.x, b.y, b.color, 5, 110);
+                        balls.splice(i, 1);
+                        destroyed = true;
+                        break;
+                    }
+                }
+                if (destroyed) continue;
+
+                for (const g of digConfig.gates) {
+                    if (!b.passedGates.has(g.id) &&
+                        Math.abs(b.x - g.x) < g.w * 0.5 &&
+                        Math.abs(b.y - g.y) < 14) {
+                        b.passedGates.add(g.id);
+                        g.pulse = 1;
+                        sfx.playMultiply();
+                        const copies = g.mult > 1 ? g.mult - 1 : 1;
+                        for (let c = 0; c < copies; c++) {
+                            newlySpawned.push({
+                                x: b.x + (Math.random() - 0.5) * 14,
+                                y: b.y + 4,
+                                vx: b.vx + (Math.random() - 0.5) * 90,
+                                vy: Math.max(80, b.vy),
+                                passedGates: b.passedGates
+                            });
+                        }
+                    }
+                }
+
+                if (digConfig.subType === 'FEED_HERO') {
+                    const dHero = Math.hypot(b.x - digHero.x, b.y - digHero.y);
+                    if (dHero < closestBallDist) closestBallDist = dHero;
+
+                    if (dHero < digHero.r + b.r * 0.65) {
+                        balls.splice(i, 1);
+                        eatenCount++;
+                        sfx.playChomp();
+                        digHero.scaleX = 1.22;
+                        digHero.scaleY = 0.82;
+                        digHero.chompTimer = 0.15;
+                        spawnParticles(digHero.x, digHero.y - 14, b.color, 8, 120);
+                        if (eatenCount % 12 === 0 && Math.random() < 0.55) {
+                            triggerBurpGag(digHero);
+                        }
+                        if (eatenCount >= digConfig.goalCount && gameState === 'PLAYING') {
+                            triggerStageVictory();
+                        }
+                        continue;
+                    }
+                }
+
+                if (b.y > VH + 30) balls.splice(i, 1);
+            }
+
+            for (const nb of newlySpawned) {
+                spawnBall(nb.x, nb.y, nb.vx, nb.vy, nb.passedGates);
+            }
+
+            if (digConfig.subType === 'FEED_HERO') {
+                digHero.scaleX += (1 - digHero.scaleX) * Math.min(1, dt * 14);
+                digHero.scaleY += (1 - digHero.scaleY) * Math.min(1, dt * 14);
+                if (digHero.burpTimer > 0) {
+                    digHero.burpTimer -= dt;
+                    digHero.mouthOpen = 0.95;
+                } else if (digHero.chompTimer > 0) {
+                    digHero.chompTimer -= dt;
+                    digHero.mouthOpen = 0.1;
+                } else if (closestBallDist < 180 && balls.length > 0) {
+                    digHero.mouthOpen = 0.92;
+                } else {
+                    digHero.mouthOpen = 0.24;
+                }
+
+                if (balls.length === 0 && gameState === 'PLAYING') {
+                    noBallTimer += dt;
+                    if (noBallTimer > 1.2) triggerStageFail();
+                } else {
+                    noBallTimer = 0;
+                }
+            }
+
+            resolveCircleCollisions(balls, 0.65);
+        }
+
+        function updateDropPhysics(dt) {
+            if (spawner.dropQueue > 0) {
+                spawner.dropTimer -= dt;
+                if (spawner.dropTimer <= 0) {
+                    spawner.dropTimer = 0.065;
+                    spawner.dropQueue--;
+                    sfx.playDrop();
+                    spawnBall(spawner.x + (Math.random() - 0.5) * 14, spawner.y + 18, (Math.random() - 0.5) * 35, 110);
+                }
+            }
+
+            for (const sp of dropConfig.spinners) {
+                sp.angle = (sp.angle || 0) + sp.speed * dt;
+            }
+            for (const sl of dropConfig.sliders) {
+                sl.x += sl.speed * dt;
+                if (sl.x < sl.minX) {
+                    sl.x = sl.minX;
+                    sl.speed = Math.abs(sl.speed);
+                } else if (sl.x > sl.maxX) {
+                    sl.x = sl.maxX;
+                    sl.speed = -Math.abs(sl.speed);
+                }
+            }
+            for (const p of dropConfig.pins) {
+                const target = p.open ? 1 : 0;
+                p.anim += (target - p.anim) * Math.min(1, dt * 14);
+            }
+
+            const newlySpawned = [];
+            let closestDist = 999;
+
+            for (let i = balls.length - 1; i >= 0; i--) {
+                const b = balls[i];
+                b.vy += 560 * dt;
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+
+                if (b.x < 24 + b.r) {
+                    b.x = 24 + b.r;
+                    b.vx = Math.abs(b.vx) * 0.65;
+                } else if (b.x > VW - 24 - b.r) {
+                    b.x = VW - 24 - b.r;
+                    b.vx = -Math.abs(b.vx) * 0.65;
+                }
+
+                for (const bmp of dropConfig.bumpers) {
+                    const dx = b.x - bmp.x;
+                    const dy = b.y - bmp.y;
+                    const minD = b.r + bmp.r;
+                    const dSq = dx * dx + dy * dy;
+                    if (dSq < minD * minD) {
+                        const d = Math.sqrt(dSq) || 0.01;
+                        const nx = dx / d;
+                        const ny = dy / d;
+                        b.x = bmp.x + nx * minD;
+                        b.y = bmp.y + ny * minD;
+                        b.vx = nx * 240;
+                        b.vy = ny * 240;
+                        bmp.pulse = 1;
+                        sfx.playBumper();
+                    }
+                }
+
+                for (const sp of dropConfig.spinners) {
+                    const cos = Math.cos(sp.angle || 0);
+                    const sin = Math.sin(sp.angle || 0);
+                    const half = sp.len * 0.5;
+                    const ax = sp.x - cos * half;
+                    const ay = sp.y - sin * half;
+                    const bx = sp.x + cos * half;
+                    const by = sp.y + sin * half;
+
+                    const abx = bx - ax;
+                    const aby = by - ay;
+                    const t = Math.max(0, Math.min(1, ((b.x - ax) * abx + (b.y - ay) * aby) / (abx * abx + aby * aby)));
+                    const cx = ax + abx * t;
+                    const cy = ay + aby * t;
+                    const dx = b.x - cx;
+                    const dy = b.y - cy;
+                    const minD = b.r + 6;
+                    if (dx * dx + dy * dy < minD * minD) {
+                        const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+                        const nx = dx / d;
+                        const ny = dy / d;
+                        b.x = cx + nx * minD;
+                        b.y = cy + ny * minD;
+                        b.vx += nx * 180;
+                        b.vy += ny * 180;
+                    }
+                }
+
+                for (const sl of dropConfig.sliders) {
+                    const cx = Math.max(sl.x - sl.w * 0.5, Math.min(b.x, sl.x + sl.w * 0.5));
+                    const cy = Math.max(sl.y - 8, Math.min(b.y, sl.y + 8));
+                    const dx = b.x - cx;
+                    const dy = b.y - cy;
+                    if (dx * dx + dy * dy < b.r * b.r) {
+                        const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+                        b.x += (dx / d) * (b.r - d);
+                        b.y += (dy / d) * (b.r - d);
+                        b.vy = -Math.abs(b.vy) * 0.5;
+                    }
+                }
+
+                for (const p of dropConfig.pins) {
+                    if (p.anim > 0.7) continue;
+                    const effW = p.w * (1 - p.anim);
+                    const cx = Math.max(p.x - effW * 0.5, Math.min(b.x, p.x + effW * 0.5));
+                    const cy = Math.max(p.y - 7, Math.min(b.y, p.y + 7));
+                    const dx = b.x - cx;
+                    const dy = b.y - cy;
+                    if (dx * dx + dy * dy < b.r * b.r) {
+                        const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+                        b.x += (dx / d) * (b.r - d);
+                        b.y += (dy / d) * (b.r - d);
+                        b.vy = -Math.abs(b.vy) * 0.35;
+                    }
+                }
+
+                let hitSpike = false;
+                for (const spk of dropConfig.spikes) {
+                    if (Math.abs(b.x - spk.x) < spk.w * 0.5 && Math.abs(b.y - spk.y) < 12) {
+                        sfx.playSpikePop();
+                        spawnParticles(b.x, b.y, b.color, 6, 120);
+                        balls.splice(i, 1);
+                        hitSpike = true;
+                        break;
+                    }
+                }
+                if (hitSpike) continue;
+
+                for (const g of dropConfig.gates) {
+                    if (!b.passedGates.has(g.id) &&
+                        Math.abs(b.x - g.x) < g.w * 0.5 &&
+                        Math.abs(b.y - g.y) < 14) {
+                        b.passedGates.add(g.id);
+                        g.pulse = 1;
+                        sfx.playMultiply();
+                        const copies = g.mult > 1 ? g.mult - 1 : g.add;
+                        for (let c = 0; c < copies; c++) {
+                            newlySpawned.push({
+                                x: b.x + (Math.random() - 0.5) * 14,
+                                y: b.y + 4,
+                                vx: b.vx + (Math.random() - 0.5) * 110,
+                                vy: Math.max(90, b.vy),
+                                passedGates: b.passedGates
+                            });
+                        }
+                    }
+                }
+
+                const dMonster = Math.hypot(b.x - dropMonster.x, b.y - dropMonster.y);
+                if (dMonster < closestDist) closestDist = dMonster;
+
+                if (dMonster < dropMonster.baseRadius + b.r * 0.6) {
+                    balls.splice(i, 1);
+                    eatenCount++;
+                    sfx.playChomp();
+
+                    dropMonster.scaleX = 1.22;
+                    dropMonster.scaleY = 0.82;
+                    dropMonster.chompTimer = 0.16;
+                    spawnParticles(dropMonster.x, dropMonster.y - 18, b.color, 8, 120);
+                    if (eatenCount % 15 === 0 && Math.random() < 0.5) {
+                        triggerBurpGag(dropMonster);
+                    }
+
+                    if (eatenCount >= dropConfig.goal && gameState === 'PLAYING') {
+                        triggerStageVictory();
+                    }
+                    continue;
+                }
+
+                if (b.y > VH + 30) balls.splice(i, 1);
+            }
+
+            for (const nb of newlySpawned) {
+                spawnBall(nb.x, nb.y, nb.vx, nb.vy, nb.passedGates);
+            }
+
+            dropMonster.scaleX += (1 - dropMonster.scaleX) * Math.min(1, dt * 14);
+            dropMonster.scaleY += (1 - dropMonster.scaleY) * Math.min(1, dt * 14);
+            if (dropMonster.burpTimer > 0) {
+                dropMonster.burpTimer -= dt;
+                dropMonster.mouthOpen = 0.95;
+            } else if (dropMonster.chompTimer > 0) {
+                dropMonster.chompTimer -= dt;
+                dropMonster.mouthOpen = 0.08;
+            } else if (closestDist < 190 && balls.length > 0) {
+                dropMonster.mouthOpen = 0.92;
+            } else {
+                dropMonster.mouthOpen = 0.22 + Math.sin(performance.now() * 0.003) * 0.05;
+            }
+
+            if (stockBalls === 0 && spawner.dropQueue === 0 && balls.length === 0 && gameState === 'PLAYING') {
+                noBallTimer += dt;
+                if (noBallTimer > 1.2) triggerStageFail();
+            } else {
+                noBallTimer = 0;
+            }
+
+            resolveCircleCollisions(balls, 0.65);
+        }
+
+        function updateSharedParticles(dt) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 240 * dt;
+                p.life -= dt;
+                p.alpha = Math.max(0, p.life * 2);
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+            for (let i = gagPuffs.length - 1; i >= 0; i--) {
+                const g = gagPuffs[i];
+                g.x += g.vx * dt;
+                g.y += g.vy * dt;
+                g.r += 8 * dt;
+                g.life -= dt;
+                if (g.life <= 0) gagPuffs.splice(i, 1);
+            }
+        }
+
+        // ==========================================
+        // 11. RENDERING (GLOWING GOALS, GIMMICKS & CHARACTERS)
+        // ==========================================
+        function drawGoalAuraAndRipples(x, y, radius) {
+            const t = performance.now() * 0.0025;
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Pulsing golden spotlight
+            const grad = ctx.createRadialGradient(0, 0, radius * 0.2, 0, 0, radius * 1.9);
+            grad.addColorStop(0, 'rgba(254, 240, 138, 0.6)');
+            grad.addColorStop(0.55, 'rgba(250, 204, 21, 0.24)');
+            grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rotating sunburst rays
+            ctx.save();
+            ctx.rotate(t * 0.45);
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.18)';
+            for (let i = 0; i < 8; i++) {
+                ctx.rotate(Math.PI / 4);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(-10, -radius * 1.75);
+                ctx.lineTo(10, -radius * 1.75);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Expanding ring ripple
+            const rippleProgress = (t * 0.65) % 1;
+            const rippleRadius = radius * (0.85 + rippleProgress * 0.9);
+            ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - rippleProgress) * 0.75})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, rippleRadius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Orbiting star sparkles
+            for (let i = 0; i < 4; i++) {
+                const ang = t * 1.4 + (i * Math.PI) / 2;
+                const sx = Math.cos(ang) * radius * 1.25;
+                const sy = Math.sin(ang) * radius * 1.25;
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawGimmicks() {
+            const now = performance.now() * 0.004;
+
+            // 1. Fans (扇風機) + Animated Wind Streams
+            for (const fn of digConfig.fans) {
+                ctx.save();
+                ctx.translate(fn.x, fn.y);
+                const angle = Math.atan2(fn.dirY, fn.dirX);
+                ctx.rotate(angle);
+
+                // Animated wind stream lines
+                for (let row = -1; row <= 1; row++) {
+                    const yOff = row * (fn.width * 0.28);
+                    const flow = ((now * 65 + row * 40) % (fn.range - 30));
+                    ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+                    ctx.lineWidth = 3;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(22 + flow, yOff);
+                    ctx.lineTo(54 + flow, yOff);
+                    ctx.stroke();
+                }
+
+                // Fan Housing
+                ctx.fillStyle = '#0284c7';
+                ctx.beginPath();
+                ctx.roundRect(-18, -26, 36, 52, 10);
+                ctx.fill();
+                ctx.strokeStyle = '#bae6fd';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                // Spinning Fan Blades
+                ctx.save();
+                ctx.translate(8, 0);
+                const bladeScale = Math.cos(fn.bladeAngle || 0);
+                ctx.scale(1, Math.max(0.2, Math.abs(bladeScale)));
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.ellipse(0, -14, 4, 12, 0, 0, Math.PI * 2);
+                ctx.ellipse(0, 14, 4, 12, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                ctx.restore();
+            }
+
+            // 2. Revolving Doors / 4-Blade Turnstiles (回転扉)
+            for (const ts of digConfig.turnstiles) {
+                ctx.save();
+                ctx.translate(ts.x, ts.y);
+
+                // Faint rotation circle guide
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, ts.radius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.rotate(ts.angle || 0);
+                const bladeColors = ['#38bdf8', '#f472b6', '#facc15', '#4ade80'];
+                for (let b = 0; b < 4; b++) {
+                    ctx.save();
+                    ctx.rotate((b * Math.PI) / 2);
+                    ctx.fillStyle = bladeColors[b];
+                    ctx.beginPath();
+                    ctx.roundRect(0, -6, ts.radius, 12, 6);
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Center Hub
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath();
+                ctx.arc(0, 0, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            // 3. Tappable Horseshoe Magnets (マグネット)
+            for (const mg of digConfig.magnets) {
+                ctx.save();
+                ctx.translate(mg.x, mg.y);
+
+                if (mg.active) {
+                    const pulse = (now * 0.6) % 1;
+                    ctx.strokeStyle = `rgba(244, 63, 94, ${(1 - pulse) * 0.55})`;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 28 + pulse * (mg.radius * 0.45), 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // U-Shape Magnet Body
+                ctx.lineWidth = 12;
+                ctx.lineCap = 'butt';
+                ctx.strokeStyle = mg.active ? '#ef4444' : '#64748b';
+                ctx.beginPath();
+                ctx.arc(0, -4, 18, 0, Math.PI, false);
+                ctx.stroke();
+
+                // Left & Right Silver Tips
+                ctx.fillStyle = mg.active ? '#f8fafc' : '#94a3b8';
+                ctx.fillRect(-24, -14, 12, 11);
+                ctx.fillRect(12, -14, 12, 11);
+
+                ctx.restore();
+            }
+
+            // 4. Bouncy Spring Pads (トランポリンバネ)
+            for (const sp of digConfig.springs) {
+                ctx.save();
+                ctx.translate(sp.x, sp.y);
+                const lift = (sp.anim || 0) * 10;
+
+                // Coils
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-sp.w * 0.35, 6);
+                ctx.lineTo(sp.w * 0.35, -lift);
+                ctx.moveTo(sp.w * 0.35, 6);
+                ctx.lineTo(-sp.w * 0.35, -lift);
+                ctx.stroke();
+
+                // Top Red/Yellow Pad
+                ctx.fillStyle = '#fb7185';
+                ctx.beginPath();
+                ctx.roundRect(-sp.w * 0.5, -8 - lift, sp.w, 10, 5);
+                ctx.fill();
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            // 5. Water Droplets (水)
+            for (const w of waterDrops) {
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(w.x, w.y, w.r + 1.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(224, 242, 254, 0.7)';
+                ctx.beginPath();
+                ctx.arc(w.x - 2, w.y - 2, 2.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 6. Glowing Lava Droplets (溶岩)
+            for (const lv of lavaDrops) {
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(lv.x, lv.y, lv.r + 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.arc(lv.x, lv.y - 1, lv.r * 0.55, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawHungryCharacter(x, y, r, scaleX, scaleY, mouthOpen, eyeLookX, eyeLookY, happyTimer, badgeText = null, badgeComplete = false, isGoalTarget = false, burpTimer = 0) {
+            if (isGoalTarget) {
+                drawGoalAuraAndRipples(x, y, r * 1.15);
+            }
+
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scaleX, scaleY);
+
+            const grad = ctx.createRadialGradient(-r * 0.28, -r * 0.3, r * 0.1, 0, 0, r);
+            grad.addColorStop(0, '#ff758f');
+            grad.addColorStop(0.65, '#f43f5e');
+            grad.addColorStop(1, '#be123c');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = isGoalTarget ? '#fef08a' : 'rgba(255, 255, 255, 0.6)';
+            ctx.lineWidth = isGoalTarget ? 3.5 : Math.max(2, r * 0.06);
+            ctx.stroke();
+
+            if (burpTimer > 0) {
+                ctx.fillStyle = 'rgba(253, 224, 71, 0.6)';
+                ctx.beginPath();
+                ctx.ellipse(-r * 0.52, r * 0.08, r * 0.18, r * 0.11, 0, 0, Math.PI * 2);
+                ctx.ellipse(r * 0.52, r * 0.08, r * 0.18, r * 0.11, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            const eyeR = r * 0.34;
+            const eyeY = -r * 0.25;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, eyeY, eyeR, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(eyeLookX * 0.6, eyeY + eyeLookY * 0.6, eyeR * 0.48, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(eyeLookX * 0.6 - eyeR * 0.18, eyeY + eyeLookY * 0.6 - eyeR * 0.18, eyeR * 0.16, 0, Math.PI * 2);
+            ctx.fill();
+
+            const mH = r * (0.14 + mouthOpen * 0.36);
+            const mW = r * 0.48;
+            const mY = r * 0.32;
+            ctx.fillStyle = '#4c0519';
+            ctx.beginPath();
+            ctx.ellipse(0, mY, mW, mH, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(-mW * 0.45, mY - mH * 0.75);
+            ctx.lineTo(-mW * 0.25, mY - mH * 0.15);
+            ctx.lineTo(-mW * 0.08, mY - mH * 0.75);
+            ctx.moveTo(mW * 0.08, mY - mH * 0.75);
+            ctx.lineTo(mW * 0.25, mY - mH * 0.15);
+            ctx.lineTo(mW * 0.45, mY - mH * 0.75);
+            ctx.fill();
+
+            ctx.restore();
+
+            if (badgeText) {
+                ctx.save();
+                ctx.font = '900 16px "M PLUS Rounded 1c", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const bw = 74;
+                const bh = 26;
+                ctx.fillStyle = badgeComplete ? '#10b981' : 'rgba(15, 23, 42, 0.88)';
+                ctx.beginPath();
+                ctx.roundRect(x - bw * 0.5, y + r + 8, bw, bh, 12);
+                ctx.fill();
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(badgeText, x, y + r + 21);
+                ctx.restore();
+            }
+        }
+
+        function drawMultiplierGate(g) {
+            if (g.pulse > 0) g.pulse = Math.max(0, g.pulse - 0.06);
+            const scale = 1 + g.pulse * 0.12;
+            ctx.save();
+            ctx.translate(g.x, g.y);
+            ctx.scale(scale, scale);
+
+            const grad = ctx.createLinearGradient(-g.w * 0.5, 0, g.w * 0.5, 0);
+            grad.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
+            grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.65)');
+            grad.addColorStop(1, 'rgba(56, 189, 248, 0.25)');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.roundRect(-g.w * 0.5, -13, g.w, 26, 13);
+            ctx.fill();
+
+            ctx.strokeStyle = '#7dd3fc';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 18px "Inter", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const label = g.mult > 1 ? `×${g.mult}` : `+${g.add}`;
+            ctx.fillText(label, 0, 1);
+
+            ctx.restore();
+        }
+
+        function renderDigMode() {
+            if (sandDirty) rebuildSandCanvas();
+            ctx.drawImage(sandCanvas, 0, 0);
+
+            // Side shaft borders
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, TOP_BAR_H, 20, VH - TOP_BAR_H);
+            ctx.fillRect(VW - 20, TOP_BAR_H, 20, VH - TOP_BAR_H);
+
+            // Stone walls
+            for (const w of digConfig.walls) {
+                ctx.fillStyle = '#3b526b';
+                ctx.beginPath();
+                ctx.roundRect(w.x, w.y, w.w, w.h, 8);
+                ctx.fill();
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Draw interactive gimmicks (Fans, Turnstiles, Magnets, Springs, Water, Lava)
+            drawGimmicks();
+
+            // Sliding yellow spike bars
+            for (const sb of digConfig.spikeBars) {
+                ctx.save();
+                ctx.translate(sb.x, sb.y);
+
+                const spikeCount = Math.floor(sb.w / 14);
+                const startX = -((spikeCount - 1) * 14) * 0.5;
+                for (let i = 0; i < spikeCount; i++) {
+                    const sx = startX + i * 14;
+                    ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#fb7185';
+                    ctx.beginPath();
+                    ctx.moveTo(sx - 6, -8);
+                    ctx.lineTo(sx, -20);
+                    ctx.lineTo(sx + 6, -8);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.roundRect(-sb.w * 0.5, -9, sb.w, 18, 9);
+                ctx.fill();
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#713f12';
+                ctx.font = '900 13px "Inter", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('<<    >>', 0, 1);
+
+                ctx.restore();
+            }
+
+            // Bomb rocks
+            for (const bm of digConfig.bombs) {
+                if (bm.exploded) continue;
+                ctx.save();
+                ctx.translate(bm.x, bm.y);
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(0, 0, bm.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#f97316';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.font = '20px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('💣', 0, 1);
+                ctx.restore();
+            }
+
+            // Treats (Candy, Donut, Strawberry)
+            for (const tr of digConfig.treats) {
+                if (tr.eaten) continue;
+                ctx.font = '24px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const icon = tr.kind === 'candy' ? '🍬' : (tr.kind === 'donut' ? '🍩' : '🍓');
+                ctx.fillText(icon, tr.x, tr.y);
+            }
+
+            // Multiplier gates
+            for (const g of digConfig.gates) {
+                drawMultiplierGate(g);
+            }
+
+            // Glowing Feast Cake Plate (Type A Goal)
+            if (digConfig.goalPlate) {
+                const gp = digConfig.goalPlate;
+                drawGoalAuraAndRipples(gp.x, gp.y - 16, 46);
+
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.roundRect(gp.x - gp.w * 0.5, gp.y - 6, gp.w, 14, 7);
+                ctx.fill();
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                ctx.font = '34px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🍰', gp.x, gp.y - 24);
+            }
+
+            // Food balls
+            for (const b of balls) {
+                ctx.fillStyle = b.color;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(255,255,255,0.5)';
+                ctx.beginPath();
+                ctx.arc(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Hungry Ball Character
+            if (digHero.alive) {
+                const isTarget = digConfig.subType === 'FEED_HERO';
+                const badge = isTarget ? `${eatenCount}/${digConfig.goalCount}` : null;
+                drawHungryCharacter(
+                    digHero.x,
+                    digHero.y,
+                    digHero.r,
+                    digHero.scaleX,
+                    digHero.scaleY,
+                    digHero.mouthOpen,
+                    digHero.eyeLookX,
+                    digHero.eyeLookY,
+                    digHero.happyTimer,
+                    badge,
+                    isTarget && eatenCount >= digConfig.goalCount,
+                    isTarget,
+                    digHero.burpTimer
+                );
+            }
+        }
+
+        function renderDropMode() {
+            const bgGrad = ctx.createLinearGradient(0, TOP_BAR_H, 0, VH);
+            bgGrad.addColorStop(0, '#0f172a');
+            bgGrad.addColorStop(1, '#1e1b4b');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, TOP_BAR_H, VW, VH - TOP_BAR_H);
+
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, TOP_BAR_H, 20, VH - TOP_BAR_H);
+            ctx.fillRect(VW - 20, TOP_BAR_H, 20, VH - TOP_BAR_H);
+
+            if (stockBalls > 0) {
+                ctx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
+                ctx.setLineDash([6, 6]);
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(spawner.x, spawner.y + 18);
+                ctx.lineTo(spawner.x, 580);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+                ctx.beginPath();
+                ctx.arc(spawner.x, spawner.y, 26, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '900 16px "Inter", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(stockBalls, spawner.x, spawner.y + 1);
+            }
+
+            for (const g of dropConfig.gates) {
+                drawMultiplierGate(g);
+            }
+
+            for (const bmp of dropConfig.bumpers) {
+                if (bmp.pulse > 0) bmp.pulse = Math.max(0, bmp.pulse - 0.08);
+                const r = bmp.r * (1 + bmp.pulse * 0.18);
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(bmp.x, bmp.y, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            for (const sp of dropConfig.spinners) {
+                ctx.save();
+                ctx.translate(sp.x, sp.y);
+                ctx.rotate(sp.angle || 0);
+                ctx.fillStyle = '#a855f7';
+                ctx.beginPath();
+                ctx.roundRect(-sp.len * 0.5, -6, sp.len, 12, 6);
+                ctx.fill();
+                ctx.strokeStyle = '#e9d5ff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            for (const sl of dropConfig.sliders) {
+                ctx.fillStyle = '#64748b';
+                ctx.beginPath();
+                ctx.roundRect(sl.x - sl.w * 0.5, sl.y - 8, sl.w, 16, 8);
+                ctx.fill();
+            }
+
+            for (const p of dropConfig.pins) {
+                const effW = p.w * (1 - p.anim);
+                if (effW > 4) {
+                    ctx.fillStyle = '#0ea5e9';
+                    ctx.beginPath();
+                    ctx.roundRect(p.x - effW * 0.5, p.y - 7, effW, 14, 7);
+                    ctx.fill();
+                    ctx.strokeStyle = '#bae6fd';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            }
+
+            for (const spk of dropConfig.spikes) {
+                ctx.fillStyle = '#fb7185';
+                ctx.beginPath();
+                ctx.roundRect(spk.x - spk.w * 0.5, spk.y - 7, spk.w, 14, 7);
+                ctx.fill();
+            }
+
+            for (const b of balls) {
+                ctx.fillStyle = b.color;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(255,255,255,0.5)';
+                ctx.beginPath();
+                ctx.arc(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            drawHungryCharacter(
+                dropMonster.x,
+                dropMonster.y,
+                dropMonster.baseRadius,
+                dropMonster.scaleX,
+                dropMonster.scaleY,
+                dropMonster.mouthOpen,
+                dropMonster.eyeLookX,
+                dropMonster.eyeLookY,
+                dropMonster.happyTimer,
+                `${eatenCount}/${dropConfig.goal}`,
+                eatenCount >= dropConfig.goal,
+                true,
+                dropMonster.burpTimer
+            );
+        }
+
+        function render() {
+            ctx.save();
+            ctx.scale(dpr, dpr);
+
+            const rect = canvas.getBoundingClientRect();
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(0, 0, rect.width, rect.height);
+
+            ctx.translate(viewOffsetX, viewOffsetY);
+            ctx.scale(viewScaleX, viewScaleY);
+
+            if (saveData.mode === 'DIG') {
+                renderDigMode();
+            } else {
+                renderDropMode();
+            }
+
+            for (const p of particles) {
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            for (const g of gagPuffs) {
+                const alpha = Math.max(0, g.life / g.maxLife);
+                ctx.globalAlpha = alpha * 0.85;
+                if (g.kind === 'fart') {
+                    ctx.fillStyle = '#a3e635';
+                    ctx.beginPath();
+                    ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#65a30d';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+                    ctx.beginPath();
+                    ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                }
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 12. BUTTON LISTENERS & MAIN LOOP
+        // ==========================================
+        document.getElementById('btn-to-modes').addEventListener('click', () => {
+            sfx.init();
+            sfx.playPopButton();
+            openModeSelectScreen();
+        });
+
+        document.getElementById('btn-to-stages').addEventListener('click', () => {
+            sfx.init();
+            sfx.playPopButton();
+            openStageSelectScreen();
+        });
+
+        document.getElementById('btn-retry').addEventListener('click', () => {
+            sfx.init();
+            sfx.playPopButton();
+            startCurrentModeStage();
+        });
+
+        soundBtn.addEventListener('click', () => {
+            sfx.init();
+            sfx.muted = !sfx.muted;
+            saveData.muted = sfx.muted;
+            persistSave();
+            updateSoundButtonIcon();
+            if (!sfx.muted) sfx.playPopButton();
+        });
+
+        document.getElementById('select-mode-dig').addEventListener('click', () => {
+            sfx.init();
+            sfx.playPopButton();
+            saveData.mode = 'DIG';
+            persistSave();
+            startCurrentModeStage();
+        });
+
+        document.getElementById('select-mode-drop').addEventListener('click', () => {
+            sfx.init();
+            sfx.playPopButton();
+            saveData.mode = 'DROP';
+            persistSave();
+            startCurrentModeStage();
+        });
+
+        document.getElementById('btn-close-stages').addEventListener('click', () => {
+            sfx.init();
+            sfx.playPopButton();
+            hideAllOverlays();
+            gameState = 'PLAYING';
+        });
+
+        document.getElementById('btn-result-action').addEventListener('click', () => {
+            sfx.init();
+            sfx.playPopButton();
+            startCurrentModeStage();
+        });
+
+        let lastTime = 0;
+        function loop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.033, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            if (gameState === 'PLAYING' || gameState === 'VICTORY') {
+                if (saveData.mode === 'DIG') {
+                    updateDigPhysics(dt);
+                } else {
+                    updateDropPhysics(dt);
+                }
+            }
+            updateSharedParticles(dt);
+            render();
+
+            requestAnimationFrame(loop);
+        }
+
+        window.onload = () => {
+            resizeCanvas();
+            initDigStage(saveData.digStage);
+            openModeSelectScreen();
+            requestAnimationFrame(loop);
+        };
+    })();
+    </script>
+</body>
+</html>
