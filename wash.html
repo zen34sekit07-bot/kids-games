@@ -65,6 +65,7 @@
   #phaseBig {
     position:absolute; left:50%; top:42%; z-index:5; pointer-events:none;
     transform:translate(-50%,-50%) scale(.55); opacity:0;
+    max-width:96%;
     font-size:40px; font-weight:900; text-align:center; line-height:1.25; white-space:nowrap;
     color:#0277bd;
     text-shadow:0 3px 0 #fff, 3px 0 0 #fff, -3px 0 0 #fff, 0 -3px 0 #fff,
@@ -77,7 +78,7 @@
     position:absolute; left:50%; bottom:16px; z-index:6; pointer-events:none;
     transform:translateX(-50%) scale(.5); opacity:0;
     /* 長い名前でもカードが画面幅からはみ出さないようにする（文字サイズはJSで自動調整） */
-    max-width:94%; box-sizing:border-box;
+    max-width:92%; box-sizing:border-box;
     background:#ffffff; border:4px solid #ffd54f; border-radius:999px;
     padding:9px 22px 11px; white-space:nowrap;
     font-size:31px; font-weight:900; color:#37474f; letter-spacing:.03em;
@@ -87,23 +88,23 @@
   #clearName.show { opacity:1; transform:translateX(-50%) scale(1); animation:bigBounce2 .55s cubic-bezier(.2,1.6,.4,1); }
   @keyframes bigBounce2 {
     0% { transform:translateX(-50%) scale(.4); }
-    60% { transform:translateX(-50%) scale(1.12); }
+    60% { transform:translateX(-50%) scale(1.04); }
     100% { transform:translateX(-50%) scale(1); }
   }
   #clearName .cn-emoji { margin-right:8px; }
   #clearName .cn-name { color:#e65100; }
   @keyframes bigBounce {
     0% { transform:translate(-50%,-50%) scale(.4); }
-    60% { transform:translate(-50%,-50%) scale(1.13); }
+    60% { transform:translate(-50%,-50%) scale(1.06); }
     100% { transform:translate(-50%,-50%) scale(1); }
   }
   /* 泡・汚れ・パーティクルは canvas (#cv) に統合描画する（セル単位のCSSアニメーションは廃止） */
   #targetAll.bounce { transform-box:fill-box; transform-origin:center bottom; animation:bounceY .45s ease 2; }
   @keyframes bounceY { 0%,100% { transform:translateY(0); } 35% { transform:translateY(-13px); } 65% { transform:translateY(0); } 82% { transform:translateY(-6px); } }
-  #nextBtn, #chooseBtn { flex:none; margin-top:14px; height:60px; padding:0 34px; border-radius:999px; border:4px solid #ffffff;
+  #nextBtn { flex:none; margin-top:14px; height:60px; padding:0 34px; border-radius:999px; border:4px solid #ffffff;
     background:linear-gradient(180deg,#66bb6a,#43a047); color:#fff; font-family:inherit; font-size:23px; font-weight:900;
     box-shadow:0 5px 0 #2e7d32, 0 8px 16px rgba(0,0,0,.18); cursor:pointer; animation:btnPulse .55s ease-in-out infinite alternate; }
-  #nextBtn:active, #chooseBtn:active { transform:translateY(3px); }
+  #nextBtn:active { transform:translateY(3px); }
   @keyframes btnPulse { from { transform:scale(1); } to { transform:scale(1.06); } }
   .hidden { display:none !important; }
   #hint { margin-top:6px; font-size:12px; color:#78909c; font-weight:700; }
@@ -213,7 +214,7 @@
   @keyframes twinkle { 0%,100% { opacity:.2; } 50% { opacity:1; } }
   /* 背の低い画面では下部まわりを少し小さくして、ボタンが必ず画面内に収まるようにする */
   @media (max-height:600px){
-    #nextBtn, #chooseBtn { height:50px; margin-top:10px; font-size:20px; }
+    #nextBtn { height:50px; margin-top:10px; font-size:20px; }
     #msg { font-size:14px; min-height:20px; margin-top:4px; }
     .catBtn { width:40px; height:40px; }
     #hint { display:none; }
@@ -567,7 +568,6 @@
     <div id="clearName" aria-live="polite"></div>
   </div>
   <button id="nextBtn" class="hidden">つぎへ ▶</button>
-  <button id="chooseBtn" class="hidden">🫧 えらぶ</button>
   <div id="hint">せんじょうガンを タップして もってね</div>
 </div>
 <script>
@@ -1788,7 +1788,7 @@ function buildTarget(idx, showIntro){
   cellMap = new Map();
   for(const cell of cells) cellMap.set(cell.gc + "," + cell.gr, cell);
   resetGun("foam");
-  $("nextBtn").classList.add("hidden"); $("chooseBtn").classList.add("hidden");
+  $("nextBtn").classList.add("hidden");
   $("clearName").classList.remove("show");
   targetAll.classList.remove("bounce");
   $("fxLayer").innerHTML = "";
@@ -1910,9 +1910,22 @@ function syncState(){
 
 /* ---------- 大きな説明文字 ---------- */
 let bigTimer = null;
+/* 大きな説明文字がステージ幅からはみ出さないよう、長い文ほど文字を小さくする
+   （例:「きれいになったね！！」10文字は40pxだと左右が切れる） */
+function fitBig(){
+  const el = $("phaseBig"), stage = $("stage");
+  let fs = 40;
+  el.style.fontSize = fs + "px";
+  const maxW = stage.clientWidth * 0.90; /* 跳ねるアニメーション分も見込む */
+  while(el.scrollWidth > maxW && fs > 20){
+    fs -= 1;
+    el.style.fontSize = fs + "px";
+  }
+}
 function showBig(html, color, dur){
   const el = $("phaseBig");
   el.innerHTML = html; el.style.color = color;
+  fitBig();
   el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
   clearTimeout(bigTimer);
   if(dur) bigTimer = setTimeout(()=> el.classList.remove("show"), dur);
@@ -2298,12 +2311,10 @@ function onWashDone(){
   starBurst(); sparkleBurst(10);
   markDone(TARGETS[targetIdx].id);
   $("nextBtn").classList.remove("hidden");
-  $("chooseBtn").classList.remove("hidden");
   syncState();
 }
 function goNext(){ buildTarget(nextTargetIndex(), true); }
 $("nextBtn").addEventListener("click", ()=>{ Snd.init(); Snd.pop(0.07, 420); goNext(); });
-$("chooseBtn").addEventListener("click", ()=>{ Snd.init(); Snd.pop(0.07, 420); showTitle(); });
 
 /* ---------- パーティクル ---------- */
 const parts = [];
@@ -2632,7 +2643,7 @@ function switchCategory(catId){
 $("catVehicle").addEventListener("click", ()=>{ Snd.init(); Snd.pop(0.07, 460); switchCategory("vehicle"); });
 $("catAnimal").addEventListener("click", ()=>{ Snd.init(); Snd.pop(0.07, 460); switchCategory("animal"); });
 function showTitle(){
-  $("nextBtn").classList.add("hidden"); $("chooseBtn").classList.add("hidden");
+  $("nextBtn").classList.add("hidden");
   titleEl.style.display = "";
   requestAnimationFrame(()=> requestAnimationFrame(()=> titleEl.classList.remove("hide")));
 }
@@ -2789,6 +2800,7 @@ function fitScene(){
     const s = standPos(); gun.x = s.x; gun.y = s.y; initHose(); renderGun();
   }
   if($("clearName").classList.contains("show")) fitClearName(); /* 画面幅が変わったら名前カードも合わせ直す */
+  if($("phaseBig").classList.contains("show")) fitBig();
 }
 window.addEventListener("resize", fitScene);
 /* 夜空の星（決定的乱数で配置、一部は瞬く） */

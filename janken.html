@@ -14,9 +14,9 @@
   }
   /* 筐体（白枠） */
   #cabinet {
-    width:min(100vw,440px); height:100dvh; position:relative;
-    display:flex; flex-direction:column; align-items:center;
-    padding:2px 6px calc(4px + env(safe-area-inset-bottom));
+    width:min(100vw,440px); height:100dvh; height:var(--app-h,100dvh); position:relative;
+    display:flex; flex-direction:column; align-items:center; overflow:hidden;
+    padding:calc(2px + env(safe-area-inset-top,0px)) 6px calc(4px + env(safe-area-inset-bottom,0px));
     background:linear-gradient(90deg,#b9b9c2,#e8e8ec 6%,#ffffff 28%,#f4f4f7 72%,#dcdce2 94%,#a9a9b4);
     box-shadow:0 0 44px rgba(0,0,0,.65);
   }
@@ -28,8 +28,8 @@
   }
   #homeBtn{left:8px} #gearBtn{right:8px}
   /* 小さな青パトライト */
-  #patliteWrap{display:flex;flex-direction:column;align-items:center;z-index:2}
-  #patlite{width:34px;height:32px;border-radius:20px 20px 7px 7px;position:relative;overflow:hidden;
+  #patliteWrap{flex:none;display:flex;flex-direction:column;align-items:center;z-index:2}
+  #patlite{width:clamp(26px,calc(var(--app-h,100dvh)*0.045),34px);height:clamp(22px,calc(var(--app-h,100dvh)*0.04),32px);border-radius:20px 20px 7px 7px;position:relative;overflow:hidden;
     background:radial-gradient(55% 80% at 42% 18%,#7ab8ff,#1c4fd8 45%,#0a2470);
     border:3px solid #081a52;box-shadow:inset 0 -8px 12px rgba(0,0,0,.45)}
   #patlite::after{content:"";position:absolute;inset:0;
@@ -56,14 +56,14 @@
   #titleMain{font-size:clamp(21px,6.9vw,33px);white-space:nowrap;font-weight:900;font-style:italic;
     color:#c1271a;letter-spacing:-.02em;transform:rotate(-2deg);
     text-shadow:1.5px 1.5px 0 #fff3b0,2.5px 2.5px 0 rgba(0,0,0,.25)}
-  #titleIcon{flex:none;width:38px;height:38px;border-radius:50%;background:#1c9bd8;
+  #titleIcon{flex:none;width:clamp(30px,calc(var(--app-h,100dvh)*0.045),38px);height:clamp(30px,calc(var(--app-h,100dvh)*0.045),38px);border-radius:50%;background:#1c9bd8;
     border:3px solid #0d6ea8;display:flex;align-items:center;justify-content:center;
     font-size:22px}
   #titleIcon span,.sideIcon span{filter:grayscale(1) brightness(3)}
   #titleFever{font-size:clamp(23px,7.5vw,36px);white-space:nowrap;font-weight:900;font-style:italic;
     color:#f06ba8;letter-spacing:-.02em;transform:rotate(-2deg);
     text-shadow:1.5px 1.5px 0 #a81f5e,2.5px 2.5px 0 rgba(0,0,0,.25)}
-  #wheelWrap{position:relative;width:min(95vw,41.5dvh,404px);aspect-ratio:1;margin:-2px auto 0;flex:none}
+  #wheelWrap{position:relative;width:min(95vw,calc(var(--app-h,100dvh)*0.385),404px);aspect-ratio:1;margin:-2px auto 0;flex:none}
   #wheel{width:100%;height:100%;display:block}
   #ledCircle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
     width:51.5%;height:51.5%;border-radius:50%;
@@ -88,25 +88,25 @@
     }
   #sideL{left:0;background:#2e9e4f;border:2px solid #1d6b2e}
   #sideR{right:0;background:#f6c9da;border:2px solid #d88cae}
-  #message{margin-top:0;font-size:clamp(22px,6.6vw,30px);font-weight:900;color:#a81f14;
+  #message{margin-top:0;font-size:min(clamp(22px,6.6vw,30px),calc(var(--app-h,100dvh)*0.04));font-weight:900;color:#a81f14;
     letter-spacing:.04em;text-shadow:1.5px 1.5px 0 #fff;min-height:1.3em;text-align:center;z-index:4}
   #message.pop{animation:msgPop .35s ease}
   @keyframes msgPop{0%{transform:scale(.72)}55%{transform:scale(1.13)}100%{transform:scale(1)}}
   /* 操作盤：水色地＋白プレート */
-  #control{margin-top:6px;width:100%;flex:1 1 auto;min-height:0;background:linear-gradient(180deg,#a5e0f7,#5fb6e0 55%,#3d9fd2);border:3px solid #2f7ca8;box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 3px 8px rgba(0,0,0,.3);
-    border-radius:8px;padding:7px;display:flex}
+  #control{margin-top:4px;width:100%;flex:1 1 auto;min-height:0;background:linear-gradient(180deg,#a5e0f7,#5fb6e0 55%,#3d9fd2);border:3px solid #2f7ca8;box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 3px 8px rgba(0,0,0,.3);
+    border-radius:8px;padding:clamp(4px,calc(var(--app-h,100dvh)*0.008),7px);display:flex}
   #controlPlate{flex:1;background:linear-gradient(180deg,#ffffff,#fdeef4);border:2px solid #c9c9d2;
-    border-radius:6px;padding:6px;display:flex;align-items:stretch}
+    border-radius:6px;padding:clamp(4px,calc(var(--app-h,100dvh)*0.007),6px);display:flex;align-items:stretch}
   .plate{flex:1;max-width:64px;background:#fff36b;border:2px solid #d8b81e;border-radius:4px;
     font-size:8.5px;line-height:1.4;color:#6b5320;padding:4px 3px;font-weight:700}
   .plate b{color:#a81f14;font-size:9.5px}
   #hands{display:flex;gap:8px;width:100%}
-  .handUnit{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:3px;
+  .handUnit{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:3px;
     border-radius:6px;padding:6px 4px 0;border:2px solid rgba(0,0,0,.22);box-shadow:inset 0 2px 0 rgba(255,255,255,.65)}
   .handUnit.gu{background:linear-gradient(180deg,#6fe39b,#35c465)}.handUnit.choki{background:linear-gradient(180deg,#7fd0f2,#45aedd)}.handUnit.pa{background:linear-gradient(180deg,#ffffff,#ffeef5)}
-  .handIcon{width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #bbb;
-    display:flex;align-items:center;justify-content:center;font-size:20px}
-  .handBtn{width:min(17vw,76px);aspect-ratio:1;border-radius:50%;cursor:pointer;
+  .handIcon{width:clamp(24px,calc(var(--app-h,100dvh)*0.04),34px);height:clamp(24px,calc(var(--app-h,100dvh)*0.04),34px);border-radius:50%;background:#fff;border:2px solid #bbb;
+    display:flex;align-items:center;justify-content:center;font-size:clamp(14px,calc(var(--app-h,100dvh)*0.025),20px)}
+  .handBtn{width:min(17vw,clamp(44px,calc(var(--app-h,100dvh)*0.082),76px));aspect-ratio:1;border-radius:50%;cursor:pointer;
     background:radial-gradient(58% 58% at 36% 26%,#fffbd0,#ffe600 55%,#f0b400 88%);
     border:4px solid #7a621f;font-family:inherit;
     box-shadow:0 7px 0 #7a621f,0 11px 14px rgba(0,0,0,.35),inset 0 -8px 12px rgba(180,120,0,.5),inset 0 5px 8px rgba(255,255,255,.75),0 0 0 5px rgba(0,0,0,.14);transition:transform .06s,filter .15s}
@@ -115,11 +115,11 @@
   .handBtn.ready{animation:btnPulse .85s ease-in-out infinite alternate}
   @keyframes btnPulse{from{filter:brightness(1)}to{filter:brightness(1.3)}}
   .handLabel{align-self:stretch;margin:0 -4px;background:#ffe600;color:#c1271a;
-    font-size:17px;font-weight:900;text-align:center;padding:2px 0 3px;border-top:2px solid rgba(0,0,0,.15)}
+    font-size:clamp(13px,calc(var(--app-h,100dvh)*0.021),17px);font-weight:900;text-align:center;padding:1px 0 2px;border-top:2px solid rgba(0,0,0,.15)}
   /* 下部：メダル出口（左・受け皿）＋金属投入プレート（右） */
-  #bottom{margin-top:6px;width:100%;display:flex;gap:9px;flex:none}
+  #bottom{margin-top:4px;width:100%;display:flex;gap:9px;flex:none}
   /* 出口：奥行きのある金属の受け皿。奥の壁→底→手前の縁 */
-  #tray{flex:1;border-radius:8px;position:relative;overflow:hidden;min-height:92px;
+  #tray{flex:1;border-radius:8px;position:relative;overflow:hidden;min-height:clamp(52px,calc(var(--app-h,100dvh)*0.095),92px);
     background:
       linear-gradient(180deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.55) 26%,rgba(0,0,0,0) 52%),
       linear-gradient(180deg,#4c4c55 0%,#2c2c33 34%,#1d1d23 68%,#33333c 100%);
@@ -151,10 +151,10 @@
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#333}
   #slotPlate:active:not(:disabled){transform:translateY(2px)}
   #slotPlate:disabled{filter:brightness(.97);cursor:default}
-  #slotLabel{font-size:15px;font-weight:900;letter-spacing:.42em;text-indent:.42em;color:#3d3d47;
+  #slotLabel{font-size:clamp(12px,calc(var(--app-h,100dvh)*0.019),15px);font-weight:900;letter-spacing:.42em;text-indent:.42em;color:#3d3d47;
     text-shadow:0 1px 0 rgba(255,255,255,.9),0 -1px 1px rgba(0,0,0,.35)}
   /* 縦の投入スリット（ベゼル付き） */
-  #slotHole{width:13px;height:46px;border-radius:7px;position:relative;
+  #slotHole{width:13px;height:clamp(24px,calc(var(--app-h,100dvh)*0.05),46px);border-radius:7px;position:relative;
     background:linear-gradient(90deg,#000 0%,#0a0a0e 42%,#23232b 58%,#000 100%);
     border:2px solid #55555f;
     box-shadow:inset 0 0 9px #000,inset 2px 0 3px rgba(0,0,0,.9),
@@ -182,7 +182,7 @@
     background:radial-gradient(circle at 38% 30%,rgba(255,255,255,.75),rgba(255,255,255,0) 55%),
       radial-gradient(circle,#f9dc8a,#e3ae35 78%,#b9821d);
     box-shadow:inset 0 1px 2px rgba(255,255,255,.9),inset 0 -2px 3px rgba(110,72,0,.5)}
-  #credit{text-align:center;font-size:11px;color:#8a8a95;font-weight:700;margin-top:4px;letter-spacing:.06em}
+  #credit{flex:none;text-align:center;font-size:11px;color:#8a8a95;font-weight:700;margin-top:2px;letter-spacing:.06em}
   /* 設定 */
   #settings{position:absolute;inset:0;background:rgba(18,20,38,.72);display:none;
     align-items:center;justify-content:center;z-index:10;padding:18px}
@@ -203,19 +203,54 @@
   .wideBtn:active{transform:translateY(3px);box-shadow:0 1px 0 #1d6b2e}
   #closeSettings{background:linear-gradient(180deg,#ff8a7a,#e83a2a);border-color:#a81f14;box-shadow:0 4px 0 #a81f14}
   .setNote{font-size:12px;color:#8a7a5f;line-height:1.55}
-  @media (max-height:700px){
-    #patlite{height:24px;width:30px}
-    .handBtn{width:min(14vw,50px)}
-    .handIcon{width:26px;height:26px;font-size:15px}
-    .handUnit{padding-top:3px}
-    .handLabel{font-size:15px}
-    #tray{min-height:58px}
-    #slotHole{height:26px}
-    #slotLabel{font-size:13px}
-    #control{padding:5px}
-    #titleIcon{width:32px;height:32px;font-size:18px}
-  }
 </style>
+<script>
+/* ===== ビューポート実測フィット（全ゲーム共通の堅牢化） =====
+   CSS の vh/dvh や env(safe-area-inset) が実態とずれる環境（古い WebView、
+   システムバーが画面に重なる端末、ブラウザUIの出入りなど）でも、
+   上下のボタンが隠れて押せなくならないよう、「実際に見えている高さ」と
+   「上下で隠れている量」を実測して CSS変数へ反映する。
+     --app-h        : アプリの高さ（visualViewport の実測）
+     --inset-top    : 上で隠れる量 = max(env(safe-area-inset-top), visualViewport の上ずれ)
+     --inset-bottom : 下で隠れる量 = max(env(safe-area-inset-bottom), 画面下の見切れ量) */
+(function(){
+  var root = document.documentElement;
+  var envTop = 0, envBottom = 0;
+  function probeEnv(){
+    if(!document.body) return;
+    var el = document.createElement("div");
+    el.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;";
+    document.body.appendChild(el);
+    try{
+      el.style.paddingTop = "env(safe-area-inset-top, 0px)";
+      envTop = parseFloat(window.getComputedStyle(el).paddingTop) || 0;
+      el.style.paddingTop = "0px";
+      el.style.paddingBottom = "env(safe-area-inset-bottom, 0px)";
+      envBottom = parseFloat(window.getComputedStyle(el).paddingBottom) || 0;
+    }catch(err){}
+    if(el.parentNode) el.parentNode.removeChild(el);
+  }
+  function fit(){
+    var vv = window.visualViewport;
+    var h = vv ? vv.height : window.innerHeight;
+    var topOcc = vv ? vv.offsetTop : 0;
+    var botOcc = Math.max(0, window.innerHeight - h - topOcc);
+    root.style.setProperty("--app-h", h + "px");
+    root.style.setProperty("--inset-top", Math.max(envTop, topOcc) + "px");
+    root.style.setProperty("--inset-bottom", Math.max(envBottom, botOcc) + "px");
+  }
+  function fitAll(){ probeEnv(); fit(); }
+  fit();
+  window.addEventListener("resize", fitAll);
+  window.addEventListener("orientationchange", function(){ fitAll(); setTimeout(fitAll, 80); setTimeout(fitAll, 320); });
+  if(window.visualViewport){
+    window.visualViewport.addEventListener("resize", fit);
+    window.visualViewport.addEventListener("scroll", fit);
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", fitAll);
+  else fitAll();
+})();
+</script>
 </head>
 <body>
 <div id="cabinet">
@@ -294,7 +329,7 @@ const BEATS = { gu:"choki", choki:"pa", pa:"gu" };
 const LOSES = { gu:"pa", choki:"gu", pa:"choki" };
 /* 実機盤面：20が真下、下から時計回りに 20,2,4,7,2,7,4,2,7,4,2,1（12セグメント） */
 const PRIZES = [20,2,4,7,2,7,4,2,7,4,2,1];
-const PRIZE_W = { 1:40, 2:30, 4:18, 7:9, 20:3 };
+const PRIZE_W = { 1:27, 2:28, 4:26, 7:15, 20:4 }; /* 4枚・7枚が出やすく気持ちいい配分 */
 let state = "idle";
 let aikoStreak = 0;
 let winRate = parseFloat(localStorage.getItem("jf_rate") || "0.5");
@@ -477,11 +512,11 @@ async function blinkSeg(i,times=3){
   for(let n=0;n<times;n++){
     segEls[i].setAttribute("fill",segEls[i].dataset.base);
     segEls[i].removeAttribute("filter");
-    await sleep(120);
+    await sleep(95);
     segEls[i].setAttribute("fill","#fff36b");
     segEls[i].setAttribute("filter","drop-shadow(0 0 12px rgba(255,210,0,1)) brightness(1.3)");
     play("tick",1.5,0.5);
-    await sleep(150);
+    await sleep(120);
   }
 }
 function allSegsFlash(times=4){
@@ -636,7 +671,7 @@ async function playHand(playerHand) {
   if (outcome === "lose") {
     setBadges("lose");
     setMessage("まけ…");
-    speakSeq([["ズ",1.35,0.9],["コー",0.75,0.72]]);
+    speakSeq([["マ",1.5,0.9],["ケー",1.0,0.8]]);
     play("lose", 1, 0.9);
     await sleep(1150);
     endRound();
@@ -654,11 +689,11 @@ async function playHand(playerHand) {
   const target = targets[Math.floor(Math.random() * targets.length)];
   await spinRoulette(target);
   play("roulette-stop");
-  await blinkSeg(target, prize===20?5:3);
+  await blinkSeg(target, prize===20?4:2);
   setMessage(prize + "まい ゲット！");
-  speakSeq([["ヤッ",1.95,1.05],["ピー",2.0,1.0]]);
+  speakSeq([["ヤッ",1.95,1.05],["ター",2.0,1.0]]);
   if (prize === 20) { play("jackpot-bell"); allSegsFlash(6); }
-  await sleep(480);
+  await sleep(300);
   state = "payout";
   await payout(prize);
   $("patlite").classList.remove("spin");
@@ -667,14 +702,14 @@ async function playHand(playerHand) {
 async function spinRoulette(target) {
   const N = PRIZES.length;
   let pos = litSeg >= 0 ? litSeg : 0;
-  const totalSteps = N * 3 + ((target - pos) % N + N) % N;
+  const totalSteps = N * 2 + ((target - pos) % N + N) % N;
   for (let s = 0; s <= totalSteps; s++) {
     pos = (pos + 1) % N;
     if (s === totalSteps) pos = target;
     lightSeg(pos);
     play("tick", 0.92 + 0.16 * (s / totalSteps), 0.75);
     const prog = s / totalSteps;
-    await sleep(38 + 380 * Math.pow(prog, 3.6));
+    await sleep(24 + 160 * Math.pow(prog, 3));
   }
 }
 /* 排出音：枚数で密度・長さ・重なりを変える。
@@ -782,6 +817,7 @@ window.JF = {
   play: h => playHand(h),
   force: (outcome, prize) => { forced = { outcome, prize }; },
   coins: () => tray.querySelectorAll(".coin").length,
+  prizeWeights: () => ({...PRIZE_W}),
   drop: n => { for (let i = 0; i < n; i++) setTimeout(dropCoin, i * 90); }
 };
 </script>
