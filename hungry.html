@@ -155,6 +155,25 @@
             transform: translateY(3px) scale(0.98);
         }
 
+        /* 増殖モード: 食べさせるのを終えて判定するボタン */
+        #btn-finish {
+            position: absolute;
+            right: calc(var(--safe-right) + 10px);
+            bottom: calc(var(--inset-bottom, 0px) + 165px);
+            z-index: 25;
+            padding: 14px 18px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, #4ade80, #16a34a);
+            border: 3px solid #bbf7d0;
+            box-shadow: 0 5px 0 #14532d, 0 8px 18px rgba(0,0,0,.45);
+            color: #052e16;
+            font-size: 19px;
+            font-weight: 900;
+            cursor: pointer;
+        }
+        #btn-finish:active { transform: translateY(3px); }
+        #btn-finish:disabled { filter: grayscale(.5); opacity: .75; }
+
         .stage-grid-scroll {
             max-height: 58vh;
             overflow-y: auto;
@@ -287,6 +306,8 @@
             </button>
         </header>
 
+        <button id="btn-finish" class="hidden">ごちそうさま！</button>
+
         <!-- Screen 1: Mode Select Overlay -->
         <div id="screen-modes" class="overlay-backdrop hidden">
             <div class="modal-card text-center space-y-5 relative">
@@ -321,10 +342,10 @@
                     <!-- Drop & Multiply Mode Button -->
                     <button id="select-mode-drop" class="btn-kid-big bg-gradient-to-b from-cyan-400 to-blue-600 border-2 border-cyan-200 shadow-[0_5px_0_#1e3a8a] text-white flex items-center justify-between">
                         <div class="flex items-center gap-3 text-left">
-                            <span class="text-4xl">🔮</span>
+                            <span class="text-4xl">👴</span>
                             <div>
                                 <div class="text-2xl font-black leading-tight">増殖モード</div>
-                                <div class="text-xs font-extrabold text-cyan-100">ボールを ふやして たべさせよう！</div>
+                                <div class="text-xs font-extrabold text-cyan-100">おじさんを まんぷくにしよう！</div>
                             </div>
                         </div>
                         <span class="text-2xl font-black">▶</span>
@@ -853,6 +874,122 @@
                 gain.connect(this.ctx.destination);
                 osc.start(now);
                 osc.stop(now + 0.1);
+            }
+
+            playBigBurp() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const lfo = this.ctx.createOscillator();
+                const lfoGain = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(58, now);
+                osc.frequency.linearRampToValueAtTime(145, now + 0.16);
+                osc.frequency.exponentialRampToValueAtTime(42, now + 0.72);
+                lfo.type = 'sine'; lfo.frequency.setValueAtTime(25, now);
+                lfoGain.gain.setValueAtTime(30, now);
+                lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+                filter.type = 'bandpass'; filter.frequency.setValueAtTime(300, now);
+                filter.frequency.linearRampToValueAtTime(620, now + 0.2);
+                filter.frequency.exponentialRampToValueAtTime(220, now + 0.72);
+                filter.Q.setValueAtTime(2.6, now);
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.34, now + 0.05);
+                gain.gain.setValueAtTime(0.3, now + 0.45);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+                osc.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(now); lfo.start(now); osc.stop(now + 0.78); lfo.stop(now + 0.78);
+            }
+
+            playAngryShout() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                for (const detune of [0, 14]) {
+                    const osc = this.ctx.createOscillator();
+                    const filter = this.ctx.createBiquadFilter();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth'; osc.detune.setValueAtTime(detune, now);
+                    osc.frequency.setValueAtTime(165, now);
+                    osc.frequency.linearRampToValueAtTime(330, now + 0.18);
+                    osc.frequency.linearRampToValueAtTime(285, now + 0.42);
+                    osc.frequency.exponentialRampToValueAtTime(130, now + 0.62);
+                    filter.type = 'bandpass'; filter.frequency.setValueAtTime(760, now); filter.Q.setValueAtTime(1.1, now);
+                    gain.gain.setValueAtTime(0.01, now);
+                    gain.gain.linearRampToValueAtTime(0.2, now + 0.05);
+                    gain.gain.setValueAtTime(0.18, now + 0.42);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+                    osc.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+                    osc.start(now); osc.stop(now + 0.68);
+                }
+            }
+
+            playPunchCrack() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const thump = this.ctx.createOscillator();
+                const tGain = this.ctx.createGain();
+                thump.type = 'sine';
+                thump.frequency.setValueAtTime(130, now);
+                thump.frequency.exponentialRampToValueAtTime(32, now + 0.42);
+                tGain.gain.setValueAtTime(0.5, now);
+                tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                thump.connect(tGain); tGain.connect(this.ctx.destination);
+                thump.start(now); thump.stop(now + 0.47);
+                if (this.crispNoiseBuffer) {
+                    for (let i = 0; i < 5; i++) {
+                        const t = now + i * 0.045;
+                        const src = this.ctx.createBufferSource();
+                        src.buffer = this.crispNoiseBuffer;
+                        src.playbackRate.setValueAtTime(1.7 - i * 0.16, t);
+                        const hp = this.ctx.createBiquadFilter();
+                        hp.type = 'highpass'; hp.frequency.setValueAtTime(2400 - i * 260, t);
+                        const gain = this.ctx.createGain();
+                        gain.gain.setValueAtTime(0.42 - i * 0.06, t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+                        src.connect(hp); hp.connect(gain); gain.connect(this.ctx.destination);
+                        src.start(t);
+                    }
+                }
+            }
+
+            playVomit() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const lfo = this.ctx.createOscillator();
+                const lfoGain = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.linearRampToValueAtTime(390, now + 0.14);
+                osc.frequency.exponentialRampToValueAtTime(64, now + 1.05);
+                lfo.type = 'sine'; lfo.frequency.setValueAtTime(17, now);
+                lfoGain.gain.setValueAtTime(46, now);
+                lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+                filter.type = 'lowpass'; filter.frequency.setValueAtTime(950, now);
+                filter.frequency.exponentialRampToValueAtTime(260, now + 1.05);
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.3, now + 0.06);
+                gain.gain.setValueAtTime(0.26, now + 0.65);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+                osc.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(now); lfo.start(now); osc.stop(now + 1.13); lfo.stop(now + 1.13);
+                if (this.crispNoiseBuffer) {
+                    const src = this.ctx.createBufferSource();
+                    src.buffer = this.crispNoiseBuffer;
+                    src.loop = true; src.playbackRate.setValueAtTime(0.55, now);
+                    const lp = this.ctx.createBiquadFilter();
+                    lp.type = 'lowpass'; lp.frequency.setValueAtTime(700, now);
+                    const nGain = this.ctx.createGain();
+                    nGain.gain.setValueAtTime(0.01, now);
+                    nGain.gain.linearRampToValueAtTime(0.2, now + 0.1);
+                    nGain.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+                    src.connect(lp); lp.connect(nGain); nGain.connect(this.ctx.destination);
+                    src.start(now); src.stop(now + 1.08);
+                }
             }
 
             playVictory() {
@@ -1620,11 +1757,11 @@
                 }
             ];
 
+            let cfg;
             if (stageNum <= presets.length) {
-                return JSON.parse(JSON.stringify(presets[stageNum - 1]));
-            }
-
-            return {
+                cfg = JSON.parse(JSON.stringify(presets[stageNum - 1]));
+            } else {
+            cfg = {
                 goal: 70 + stageNum * 10,
                 gates: [
                     { x: 125, y: 290, w: 120, mult: 2, add: 0 },
@@ -1640,6 +1777,11 @@
                 pins: [],
                 spikes: stageNum % 3 === 0 ? [{ x: 200, y: 385, w: 64 }] : []
             };
+            }
+            /* 満腹のちょうどいい範囲: goal〜goal+30%（少なすぎ・食べすぎは失敗） */
+            cfg.fullMin = cfg.goal;
+            cfg.fullMax = cfg.goal + Math.max(12, Math.round(cfg.goal * 0.3));
+            return cfg;
         }
 
         // ==========================================
@@ -1662,6 +1804,12 @@
         let eatenCount = 0;
         let nextGateId = 1;
         let noBallTimer = 0;
+        let runToken = 0;              // 画面遷移で古いタイマーを無効化する
+        let stageSelectReturn = 'PLAYING';
+        let finishRequested = false;   // 「ごちそうさま！」で判定待ち
+        let screenShake = 0;
+        let isPointerDown = false;
+        let lastDigPos = null;
 
         const digHero = {
             x: 200,
@@ -1683,24 +1831,33 @@
 
         const spawner = {
             x: VW / 2,
-            y: 105,
+            y: 150,
             isDragging: false,
             dropQueue: 0,
             dropTimer: 0
         };
 
+        /* 増殖モードのおじさん（旧 dropMonster） */
         const dropMonster = {
             x: VW / 2,
-            y: 660,
-            baseRadius: 48,
+            y: 652,
+            r: 78,
+            baseRadius: 78,
             scaleX: 1,
             scaleY: 1,
-            mouthOpen: 0.25,
+            mouthOpen: 0.8,
             chompTimer: 0,
             burpTimer: 0,
             eyeLookX: 0,
             eyeLookY: -2,
-            happyTimer: 0
+            happyTimer: 0,
+            state: 'play',      // play / clear / angry / vomit
+            timer: 0,
+            flags: {},
+            splats: [],         // 吐いた液体のシミ
+            crack: 0,           // 画面のヒビ
+            burpBig: false,
+            mouthPulse: 0
         };
 
         function spawnBall(x, y, vx = 0, vy = 0, passedGates = null) {
@@ -1922,19 +2079,63 @@
             noBallTimer = 0;
 
             spawner.x = VW / 2;
+            spawner.y = 150;
+            spawner.isDragging = false;
             spawner.dropQueue = 0;
             spawner.dropTimer = 0;
+            finishRequested = false;
+            screenShake = 0;
 
             dropMonster.scaleX = 1;
             dropMonster.scaleY = 1;
-            dropMonster.mouthOpen = 0.25;
+            dropMonster.mouthOpen = 0.8;
+            dropMonster.chompTimer = 0;
             dropMonster.burpTimer = 0;
             dropMonster.happyTimer = 0;
+            dropMonster.state = 'play';
+            dropMonster.timer = 0;
+            dropMonster.flags = {};
+            dropMonster.splats = [];
+            dropMonster.crack = 0;
+            dropMonster.burpBig = false;
+            dropMonster.mouthPulse = 0;
 
             updateHUD();
+            updateFinishButton();
+        }
+
+        /* 画面遷移のたびに一時状態を全部捨てる。
+           これをしないと増殖モードから戻った時にドラッグ状態・落下キュー・
+           古い結果タイマーが残って、どちらのモードも壊れて見える */
+        function resetTransient(clearEntities) {
+            runToken++;
+            isPointerDown = false;
+            lastDigPos = null;
+            spawner.isDragging = false;
+            spawner.dropQueue = 0;
+            finishRequested = false;
+            screenShake = 0;
+            if (clearEntities) {
+                balls = [];
+                waterDrops = [];
+                lavaDrops = [];
+                particles = [];
+                gagPuffs = [];
+            }
+            updateFinishButton();
+        }
+
+        function updateFinishButton() {
+            const btn = document.getElementById('btn-finish');
+            if (!btn) return;
+            const show = saveData.mode === 'DROP' && gameState === 'PLAYING' && dropMonster.state === 'play';
+            btn.classList.toggle('hidden', !show);
+            btn.disabled = finishRequested;
+            btn.textContent = finishRequested ? 'まってね…' : 'ごちそうさま！';
         }
 
         function startCurrentModeStage() {
+            resetTransient(true);
             hideAllOverlays();
             gameState = 'PLAYING';
             if (saveData.mode === 'DIG') {
@@ -1964,14 +2165,22 @@
         }
 
         function openModeSelectScreen() {
+            resetTransient(true);
+            dropMonster.state = 'play';
+            dropMonster.splats = [];
+            dropMonster.crack = 0;
             hideAllOverlays();
             gameState = 'MODE_SELECT';
+            updateFinishButton();
             screenModes.classList.remove('hidden');
         }
 
         function openStageSelectScreen() {
+            stageSelectReturn = gameState;
+            resetTransient(false);
             hideAllOverlays();
             gameState = 'STAGE_SELECT';
+            updateFinishButton();
             const grid = document.getElementById('stage-grid');
             grid.innerHTML = '';
 
@@ -1979,12 +2188,12 @@
             const currentSt = isDig ? saveData.digStage : saveData.dropStage;
             const maxSt = Math.max(isDig ? 20 : 15, isDig ? saveData.maxDigStage : saveData.maxDropStage);
 
-            document.getElementById('stage-modal-title').textContent = isDig ? '⛏️ 穴掘りステージ' : '🔮 増殖ステージ';
+            document.getElementById('stage-modal-title').textContent = isDig ? '⛏️ 穴掘りステージ' : '👴 増殖ステージ';
 
             for (let i = 1; i <= maxSt; i++) {
                 const btn = document.createElement('button');
                 const isCurrent = i === currentSt;
-                const icon = isDig ? DIG_STAGE_ICONS[(i - 1) % DIG_STAGE_ICONS.length] : '🔮';
+                const icon = isDig ? DIG_STAGE_ICONS[(i - 1) % DIG_STAGE_ICONS.length] : '👴';
                 btn.className = isCurrent
                     ? 'h-16 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-white text-slate-950 font-black flex flex-col items-center justify-center shadow-md active:scale-95'
                     : 'h-16 rounded-2xl bg-slate-800 border-2 border-slate-600 text-white font-black flex flex-col items-center justify-center active:scale-95';
@@ -2005,6 +2214,7 @@
 
         function showResultScreen(isVictory) {
             hideAllOverlays();
+            updateFinishButton();
             const emojiEl = document.getElementById('result-emoji');
             const titleEl = document.getElementById('result-title');
             const btnEl = document.getElementById('btn-result-action');
@@ -2029,20 +2239,18 @@
         function triggerStageVictory() {
             if (gameState !== 'PLAYING') return;
             gameState = 'VICTORY';
+            updateFinishButton();
             sfx.playVictory();
+            const token = runToken;
 
             if (saveData.mode === 'DIG') {
                 digHero.happyTimer = 3.0;
                 setTimeout(() => {
-                    if (gameState === 'VICTORY') triggerBurpGag(digHero);
+                    if (token === runToken && gameState === 'VICTORY') triggerBurpGag(digHero);
                 }, 300);
                 saveData.digStage += 1;
                 if (saveData.digStage > saveData.maxDigStage) saveData.maxDigStage = saveData.digStage;
             } else {
-                dropMonster.happyTimer = 3.0;
-                setTimeout(() => {
-                    if (gameState === 'VICTORY') triggerBurpGag(dropMonster);
-                }, 300);
                 saveData.dropStage += 1;
                 if (saveData.dropStage > saveData.maxDropStage) saveData.maxDropStage = saveData.dropStage;
             }
@@ -2051,25 +2259,162 @@
             updateHUD();
 
             setTimeout(() => {
-                showResultScreen(true);
+                if (token === runToken && gameState === 'VICTORY') showResultScreen(true);
             }, 950);
         }
 
         function triggerStageFail() {
             if (gameState !== 'PLAYING') return;
             gameState = 'FAIL';
+            updateFinishButton();
             sfx.playSpikePop();
+            const token = runToken;
             setTimeout(() => {
-                showResultScreen(false);
+                if (token === runToken && gameState === 'FAIL') showResultScreen(false);
             }, 650);
+        }
+
+        /* ===== 増殖モード: 満腹判定とおじさんの大げさリアクション ===== */
+        function judgeDrop() {
+            if (!dropConfig || dropMonster.state !== 'play') return;
+            if (eatenCount < dropConfig.fullMin) startDropJudgment('angry');
+            else if (eatenCount <= dropConfig.fullMax) startDropJudgment('clear');
+            else startDropJudgment('vomit');
+        }
+
+        function startDropJudgment(result) {
+            if (dropMonster.state !== 'play') return;
+            dropMonster.state = result;
+            dropMonster.timer = 0;
+            dropMonster.flags = {};
+            dropMonster.splats = [];
+            dropMonster.crack = 0;
+            finishRequested = false;
+            spawner.isDragging = false;
+            spawner.dropQueue = 0;
+            balls = [];
+            updateFinishButton();
+
+            if (result === 'clear') {
+                dropMonster.happyTimer = 3.0;
+                dropMonster.burpBig = Math.random() < 0.45; /* たまにでっかいゲップ */
+                sfx.playVictory();
+                for (let i = 0; i < 90; i++) {
+                    particles.push({
+                        x: 30 + Math.random() * (VW - 60),
+                        y: 180 + Math.random() * 260,
+                        vx: (Math.random() - 0.5) * 170,
+                        vy: -60 - Math.random() * 150,
+                        r: 2.5 + Math.random() * 4,
+                        color: BALL_PALETTE[i % BALL_PALETTE.length],
+                        alpha: 1,
+                        life: 0.9 + Math.random() * 0.7
+                    });
+                }
+            }
+        }
+
+        function completeDropStage(isClear) {
+            if (gameState !== 'PLAYING') return;
+            gameState = isClear ? 'VICTORY' : 'FAIL';
+            if (isClear) {
+                saveData.dropStage += 1;
+                if (saveData.dropStage > saveData.maxDropStage) saveData.maxDropStage = saveData.dropStage;
+                persistSave();
+                updateHUD();
+            }
+            updateFinishButton();
+            showResultScreen(isClear);
+        }
+
+        function updateOjisanSequence(dt) {
+            if (gameState !== 'PLAYING') return;
+            const oj = dropMonster;
+            oj.timer += dt;
+            const t = oj.timer;
+
+            if (oj.state === 'clear') {
+                if (oj.burpBig && t >= 0.7 && !oj.flags.burp) {
+                    oj.flags.burp = true;
+                    oj.burpTimer = 0.8;
+                    sfx.playBigBurp();
+                    for (let i = 0; i < 12; i++) {
+                        gagPuffs.push({
+                            kind: 'burp',
+                            x: oj.x + (Math.random() - 0.5) * 46,
+                            y: oj.y + 16,
+                            vx: (Math.random() - 0.5) * 90,
+                            vy: -70 - Math.random() * 80,
+                            r: 7 + Math.random() * 9,
+                            life: 0.9 + Math.random() * 0.4,
+                            maxLife: 1.25
+                        });
+                    }
+                }
+                if (t >= 1.9) completeDropStage(true);
+            } else if (oj.state === 'angry') {
+                if (t >= 0.2 && !oj.flags.shout) {
+                    oj.flags.shout = true;
+                    sfx.playAngryShout();
+                }
+                if (t > 0.3 && t < 1.15 && Math.random() < 0.5) {
+                    gagPuffs.push({
+                        kind: 'burp',
+                        x: oj.x + (Math.random() < 0.5 ? -96 : 96),
+                        y: oj.y - 34,
+                        vx: (Math.random() - 0.5) * 30,
+                        vy: -55 - Math.random() * 40,
+                        r: 7 + Math.random() * 7,
+                        life: 0.6,
+                        maxLife: 0.6
+                    });
+                }
+                if (t >= 1.15 && !oj.flags.punch) {
+                    oj.flags.punch = true;
+                    oj.crack = 1;
+                    screenShake = 17;
+                    sfx.playPunchCrack();
+                    spawnParticles(VW / 2, 380, '#e0f2fe', 30, 260);
+                    spawnParticles(VW / 2, 380, '#ffffff', 18, 180);
+                }
+                if (t >= 2.35) completeDropStage(false);
+            } else if (oj.state === 'vomit') {
+                if (t >= 0.55 && !oj.flags.vomit) {
+                    oj.flags.vomit = true;
+                    sfx.playVomit();
+                }
+                if (t >= 0.55 && t < 1.85) {
+                    /* 口から液体が噴き出して画面にべちゃべちゃ付く */
+                    for (let i = 0; i < 7; i++) {
+                        particles.push({
+                            x: oj.x + (Math.random() - 0.5) * 54,
+                            y: oj.y + 26,
+                            vx: (Math.random() - 0.5) * 340,
+                            vy: -300 + Math.random() * 190,
+                            r: 4 + Math.random() * 8,
+                            color: ['#a3e635', '#84cc16', '#fde047', '#65a30d'][Math.floor(Math.random() * 4)],
+                            alpha: 1,
+                            life: 0.7 + Math.random() * 0.5
+                        });
+                    }
+                    if (oj.splats.length < 52 && Math.random() < 0.85) {
+                        oj.splats.push({
+                            x: 14 + Math.random() * (VW - 28),
+                            y: 84 + Math.random() * (VH - 110),
+                            r: 16 + Math.random() * 42,
+                            drip: 14 + Math.random() * 54,
+                            color: ['#a3e635', '#84cc16', '#fde047'][Math.floor(Math.random() * 3)],
+                            alpha: 0.5 + Math.random() * 0.32
+                        });
+                    }
+                }
+                if (t >= 2.45) completeDropStage(false);
+            }
         }
 
         // ==========================================
         // 9. POINTER INPUT (DIGGING, MAGNET TOGGLE & DROPPING)
         // ==========================================
-        let isPointerDown = false;
-        let lastDigPos = null;
-
         function handlePointerDown(clientX, clientY) {
             sfx.init();
             if (gameState !== 'PLAYING') return;
@@ -2091,6 +2436,7 @@
                 lastDigPos = pt;
                 carveCircleInTerrain(pt.x, pt.y, 26, true);
             } else {
+                if (dropMonster.state !== 'play' || finishRequested) return;
                 isPointerDown = true;
                 for (const p of dropConfig.pins) {
                     if (Math.abs(pt.x - p.x) < p.w * 0.6 && Math.abs(pt.y - p.y) < 28) {
@@ -2135,7 +2481,7 @@
 
             if (saveData.mode === 'DROP' && spawner.isDragging) {
                 spawner.isDragging = false;
-                if (gameState === 'PLAYING' && stockBalls > 0) {
+                if (gameState === 'PLAYING' && dropMonster.state === 'play' && !finishRequested && stockBalls > 0) {
                     const batch = Math.min(stockBalls, 5);
                     stockBalls -= batch;
                     spawner.dropQueue += batch;
@@ -2715,6 +3061,11 @@
         }
 
         function updateDropPhysics(dt) {
+            if (!dropConfig) return;
+            if (dropMonster.state !== 'play') {
+                updateOjisanSequence(dt);
+                return;
+            }
             if (spawner.dropQueue > 0) {
                 spawner.dropTimer -= dt;
                 if (spawner.dropTimer <= 0) {
@@ -2758,6 +3109,12 @@
                 } else if (b.x > VW - 24 - b.r) {
                     b.x = VW - 24 - b.r;
                     b.vx = -Math.abs(b.vx) * 0.65;
+                }
+
+                /* おじさんの口の近くでは吸い込まれるように寄る */
+                if (b.y > 460 && b.y < 710 && Math.abs(b.x - dropMonster.x) < 195) {
+                    const wantVx = (dropMonster.x - b.x) * 2.4;
+                    b.vx += (wantVx - b.vx) * Math.min(1, dt * 4.2);
                 }
 
                 for (const bmp of dropConfig.bumpers) {
@@ -2858,7 +3215,7 @@
                             newlySpawned.push({
                                 x: b.x + (Math.random() - 0.5) * 14,
                                 y: b.y + 4,
-                                vx: b.vx + (Math.random() - 0.5) * 110,
+                                vx: b.vx + (Math.random() - 0.5) * 64,
                                 vy: Math.max(90, b.vy),
                                 passedGates: b.passedGates
                             });
@@ -2866,29 +3223,37 @@
                     }
                 }
 
-                const dMonster = Math.hypot(b.x - dropMonster.x, b.y - dropMonster.y);
-                if (dMonster < closestDist) closestDist = dMonster;
+                const dMonster = Math.hypot(b.x - dropMonster.x, b.y - (dropMonster.y + 26));
+                if (dMonster < closestDist) {
+                    closestDist = dMonster;
+                    dropMonster.eyeLookX = Math.max(-10, Math.min(10, (b.x - dropMonster.x) / 9));
+                }
 
-                if (dMonster < dropMonster.baseRadius + b.r * 0.6) {
+                /* 大きく開けた口（楕円）に入ったら食べる */
+                const mouthDx = (b.x - dropMonster.x) / 66;
+                const mouthDy = (b.y - (dropMonster.y + 28)) / 42;
+                if (mouthDx * mouthDx + mouthDy * mouthDy < 1 && b.vy > -40) {
                     balls.splice(i, 1);
                     eatenCount++;
-                    sfx.playChomp();
+                    if (eatenCount % 2 === 0) sfx.playChomp();
 
-                    dropMonster.scaleX = 1.22;
-                    dropMonster.scaleY = 0.82;
-                    dropMonster.chompTimer = 0.16;
-                    spawnParticles(dropMonster.x, dropMonster.y - 18, b.color, 8, 120);
-                    if (eatenCount % 15 === 0 && Math.random() < 0.5) {
-                        triggerBurpGag(dropMonster);
-                    }
+                    dropMonster.scaleX = 1.07;
+                    dropMonster.scaleY = 0.94;
+                    dropMonster.chompTimer = 0.14;
+                    dropMonster.mouthPulse = 1;
+                    spawnParticles(dropMonster.x, dropMonster.y + 8, b.color, 5, 95);
 
-                    if (eatenCount >= dropConfig.goal && gameState === 'PLAYING') {
-                        triggerStageVictory();
+                    if (eatenCount > dropConfig.fullMax) {
+                        startDropJudgment('vomit'); /* 食べすぎ！ */
+                        return;
                     }
                     continue;
                 }
 
-                if (b.y > VH + 30) balls.splice(i, 1);
+                if (b.y > VH - 14) {
+                    spawnParticles(b.x, VH - 18, b.color, 5, 80);
+                    balls.splice(i, 1);
+                }
             }
 
             for (const nb of newlySpawned) {
@@ -2897,21 +3262,28 @@
 
             dropMonster.scaleX += (1 - dropMonster.scaleX) * Math.min(1, dt * 14);
             dropMonster.scaleY += (1 - dropMonster.scaleY) * Math.min(1, dt * 14);
+            dropMonster.mouthPulse = Math.max(0, dropMonster.mouthPulse - dt * 6);
             if (dropMonster.burpTimer > 0) {
                 dropMonster.burpTimer -= dt;
                 dropMonster.mouthOpen = 0.95;
             } else if (dropMonster.chompTimer > 0) {
                 dropMonster.chompTimer -= dt;
-                dropMonster.mouthOpen = 0.08;
-            } else if (closestDist < 190 && balls.length > 0) {
-                dropMonster.mouthOpen = 0.92;
+                dropMonster.mouthOpen = 0.42;
+            } else if (closestDist < 230 && balls.length > 0) {
+                dropMonster.mouthOpen = 1.0;
             } else {
-                dropMonster.mouthOpen = 0.22 + Math.sin(performance.now() * 0.003) * 0.05;
+                dropMonster.mouthOpen = 0.78 + Math.sin(performance.now() * 0.003) * 0.08;
             }
+            if (balls.length === 0) dropMonster.eyeLookX *= Math.pow(0.02, dt);
 
-            if (stockBalls === 0 && spawner.dropQueue === 0 && balls.length === 0 && gameState === 'PLAYING') {
+            /* ボールが全部なくなったら（または「ごちそうさま！」後）満腹判定 */
+            if ((finishRequested || stockBalls === 0) && spawner.dropQueue === 0 &&
+                balls.length === 0 && gameState === 'PLAYING') {
                 noBallTimer += dt;
-                if (noBallTimer > 1.2) triggerStageFail();
+                if (noBallTimer > 0.55) {
+                    noBallTimer = 0;
+                    judgeDrop();
+                }
             } else {
                 noBallTimer = 0;
             }
@@ -3428,6 +3800,416 @@
             }
         }
 
+
+        /* ===== 増殖モード: 満腹メーターとおじさん ===== */
+        function drawBigText(text, x, y, size, color, rot = 0) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.font = `900 ${size}px "Hiragino Maru Gothic ProN", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineWidth = Math.max(6, size * 0.18);
+            ctx.strokeStyle = '#ffffff';
+            ctx.strokeText(text, 0, 0);
+            ctx.fillStyle = color;
+            ctx.fillText(text, 0, 0);
+            ctx.restore();
+        }
+
+        function drawFullnessMeter() {
+            if (!dropConfig) return;
+            const x = 30, y = 74, w = 340, h = 54;
+            ctx.save();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+            ctx.beginPath(); ctx.roundRect(x, y, w, h, 16); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#fde68a';
+            ctx.font = '900 17px "Hiragino Maru Gothic ProN", sans-serif';
+            ctx.fillText('まんぷく', x + 14, y + 16);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 21px "Hiragino Maru Gothic ProN", sans-serif';
+            ctx.fillText(`${eatenCount}こ`, x + 96, y + 16);
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#86efac';
+            ctx.font = '900 16px "Hiragino Maru Gothic ProN", sans-serif';
+            ctx.fillText(`${dropConfig.fullMin}〜${dropConfig.fullMax}こで クリア`, x + w - 14, y + 16);
+
+            const bx = x + 14, bw = w - 28, by = y + 32, bh = 15;
+            const maxDisp = dropConfig.fullMax * 1.18;
+            const seg = [
+                [0, dropConfig.fullMin, '#f59e0b'],
+                [dropConfig.fullMin, dropConfig.fullMax, '#22c55e'],
+                [dropConfig.fullMax, maxDisp, '#a855f7']
+            ];
+            ctx.save();
+            ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 8); ctx.clip();
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(bx, by, bw, bh);
+            for (const [a, b, color] of seg) {
+                ctx.globalAlpha = 0.45;
+                ctx.fillStyle = color;
+                ctx.fillRect(bx + bw * a / maxDisp, by, bw * (b - a) / maxDisp, bh);
+            }
+            ctx.globalAlpha = 1;
+            const fillW = bw * Math.min(1, eatenCount / maxDisp);
+            const grad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+            grad.addColorStop(0, '#facc15'); grad.addColorStop(0.72, '#4ade80'); grad.addColorStop(1, '#c084fc');
+            ctx.fillStyle = grad;
+            ctx.fillRect(bx, by, fillW, bh);
+            ctx.restore();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 8); ctx.stroke();
+            /* ちょうどいい範囲の境目 */
+            ctx.fillStyle = '#ffffff';
+            for (const v of [dropConfig.fullMin, dropConfig.fullMax]) {
+                const mx = bx + bw * v / maxDisp;
+                ctx.fillRect(mx - 1.5, by - 3, 3, bh + 6);
+            }
+            ctx.restore();
+        }
+
+        function drawOjisan() {
+            const oj = dropMonster;
+            const t = oj.timer;
+            const ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+            let rise = 0, scale = 1;
+            if (oj.state === 'angry') {
+                rise = -58 * ease((t - 0.3) / 0.7);       /* 起き上がる */
+                scale = 1 + 0.13 * ease((t - 0.3) / 0.7);
+            } else if (oj.state === 'clear') {
+                rise = -Math.abs(Math.sin(t * 6)) * 10;
+            } else if (oj.state === 'vomit' && t >= 0.55) {
+                rise = 8;
+                scale = 1.04;
+            }
+            const cx = oj.x;
+            const cy = oj.y + rise;
+            const nearMax = dropConfig && eatenCount >= dropConfig.fullMax * 0.85 && oj.state === 'play';
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(scale * oj.scaleX, scale * oj.scaleY);
+
+            /* 肩・服 */
+            ctx.fillStyle = '#0f766e';
+            ctx.beginPath(); ctx.ellipse(0, 104, 158, 74, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#115e59';
+            ctx.beginPath(); ctx.ellipse(0, 118, 158, 62, 0, 0, Math.PI); ctx.fill();
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.moveTo(-34, 62); ctx.lineTo(0, 104); ctx.lineTo(34, 62); ctx.lineTo(18, 56); ctx.lineTo(0, 82); ctx.lineTo(-18, 56);
+            ctx.closePath(); ctx.fill();
+            /* 首 */
+            ctx.fillStyle = '#f2c79b';
+            ctx.fillRect(-27, 48, 54, 42);
+            /* 耳 */
+            ctx.fillStyle = '#ffd9b3';
+            for (const sx of [-1, 1]) {
+                ctx.beginPath(); ctx.ellipse(sx * 94, 4, 20, 25, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#f2b98a';
+                ctx.beginPath(); ctx.ellipse(sx * 96, 5, 9, 13, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#ffd9b3';
+            }
+            /* 顔 */
+            const faceGrad = ctx.createRadialGradient(-30, -42, 18, 0, 0, 105);
+            faceGrad.addColorStop(0, '#ffe7c7');
+            faceGrad.addColorStop(0.65, '#ffd9b3');
+            faceGrad.addColorStop(1, '#f2b98a');
+            ctx.fillStyle = faceGrad;
+            ctx.beginPath(); ctx.ellipse(0, 0, 94, 78, 0, 0, Math.PI * 2); ctx.fill();
+            if (oj.state === 'angry') {
+                ctx.globalAlpha = Math.min(0.72, t * 1.1);
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath(); ctx.ellipse(0, 0, 94, 78, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = 1;
+            } else if (oj.state === 'vomit' || nearMax) {
+                ctx.globalAlpha = oj.state === 'vomit' ? 0.62 : 0.3;
+                ctx.fillStyle = '#8fd0b2';
+                ctx.beginPath(); ctx.ellipse(0, 0, 94, 78, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+            ctx.strokeStyle = 'rgba(146,64,14,0.45)';
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(0, 0, 94, 78, 0, 0, Math.PI * 2); ctx.stroke();
+
+            /* 横の白髪・頭のてかり */
+            ctx.fillStyle = '#cbd5e1';
+            for (const sx of [-1, 1]) {
+                ctx.beginPath(); ctx.ellipse(sx * 90, -26, 12, 30, sx * 0.28, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+            ctx.lineWidth = 5; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.arc(-18, -52, 34, Math.PI * 1.12, Math.PI * 1.48); ctx.stroke();
+            ctx.strokeStyle = '#d1d5db'; ctx.lineWidth = 3;
+            for (const dx of [-22, 0, 22]) {
+                ctx.beginPath(); ctx.arc(dx, -66, 13, Math.PI * 1.08, Math.PI * 1.72); ctx.stroke();
+            }
+
+            /* ほっぺ（食べすぎ前はぷくっと膨れる） */
+            const puff = (oj.state === 'vomit' && t < 0.55) || nearMax;
+            ctx.fillStyle = oj.state === 'angry' ? 'rgba(185,28,28,0.55)'
+                : oj.state === 'vomit' ? 'rgba(101,163,13,0.4)' : 'rgba(251,113,133,0.5)';
+            for (const sx of [-1, 1]) {
+                ctx.beginPath();
+                ctx.ellipse(sx * 62, 26, puff ? 27 : 18, puff ? 21 : 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            /* 眉毛 */
+            ctx.strokeStyle = '#4b5563';
+            ctx.lineWidth = 9; ctx.lineCap = 'round';
+            for (const sx of [-1, 1]) {
+                ctx.beginPath();
+                if (oj.state === 'angry') {
+                    ctx.moveTo(sx * 58, -50); ctx.lineTo(sx * 18, -34);
+                } else if (oj.state === 'vomit') {
+                    ctx.moveTo(sx * 58, -34);
+                    ctx.quadraticCurveTo(sx * 38, -52, sx * 18, -38);
+                } else {
+                    ctx.moveTo(sx * 58, -42);
+                    ctx.quadraticCurveTo(sx * 38, -54, sx * 18, -44);
+                }
+                ctx.stroke();
+            }
+
+            /* 目 */
+            for (const sx of [-1, 1]) {
+                const ex = sx * 37, ey = -20;
+                if (oj.state === 'clear') {
+                    ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 6;
+                    ctx.beginPath(); ctx.arc(ex, ey + 4, 15, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+                } else if (oj.state === 'vomit' && t >= 0.55) {
+                    ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 6;
+                    ctx.beginPath();
+                    ctx.moveTo(ex - 11, ey - 11); ctx.lineTo(ex + 11, ey + 11);
+                    ctx.moveTo(ex + 11, ey - 11); ctx.lineTo(ex - 11, ey + 11);
+                    ctx.stroke();
+                } else if (oj.state === 'vomit') {
+                    ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 6;
+                    ctx.beginPath();
+                    ctx.moveTo(ex - sx * 12, ey - 9); ctx.lineTo(ex + sx * 10, ey); ctx.lineTo(ex - sx * 12, ey + 9);
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath(); ctx.ellipse(ex, ey, 16, 19, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = 'rgba(31,41,55,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+                    const px = oj.state === 'angry' ? ex : ex + oj.eyeLookX * 0.55;
+                    const py = oj.state === 'angry' ? ey + 3 : ey - 5;
+                    ctx.fillStyle = '#111827';
+                    ctx.beginPath(); ctx.arc(px, py, oj.state === 'angry' ? 5.5 : 7, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath(); ctx.arc(px - 2.4, py - 2.6, 2.3, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+
+            /* 鼻 */
+            ctx.fillStyle = '#f7c491';
+            ctx.beginPath(); ctx.ellipse(0, 4, 14, 18, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(146,64,14,0.65)';
+            for (const sx of [-1, 1]) {
+                ctx.beginPath(); ctx.arc(sx * 6, 15, 2.6, 0, Math.PI * 2); ctx.fill();
+            }
+
+            /* 口ひげ */
+            ctx.fillStyle = '#d1d5db';
+            for (const sx of [-1, 1]) {
+                ctx.beginPath(); ctx.ellipse(sx * 33, 18, 24, 7.5, sx * 0.3, 0, Math.PI * 2); ctx.fill();
+            }
+
+            /* 口 */
+            const my = 38;
+            if (oj.state === 'clear') {
+                ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.arc(0, my - 16, 46, Math.PI * 0.14, Math.PI * 0.86); ctx.stroke();
+                ctx.fillStyle = '#fb7185';
+                ctx.beginPath(); ctx.ellipse(0, my + 24, 20, 9, 0, 0, Math.PI); ctx.fill();
+            } else if (oj.state === 'angry' && t < 0.75) {
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath(); ctx.roundRect(-42, my - 14, 84, 36, 10); ctx.fill();
+                ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 4; ctx.stroke();
+                ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2.5;
+                for (let i = -2; i <= 2; i++) {
+                    ctx.beginPath(); ctx.moveTo(i * 17, my - 13); ctx.lineTo(i * 17, my + 21); ctx.stroke();
+                }
+                ctx.beginPath(); ctx.moveTo(-41, my + 4); ctx.lineTo(41, my + 4); ctx.stroke();
+            } else if (oj.state === 'vomit' && t < 0.55) {
+                ctx.strokeStyle = '#365314'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+                ctx.beginPath();
+                for (let i = 0; i <= 6; i++) {
+                    const wx = -30 + i * 10, wy = my + (i % 2 ? -6 : 6);
+                    if (i === 0) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy);
+                }
+                ctx.stroke();
+            } else {
+                const open = oj.state === 'angry' ? 0.95
+                    : oj.state === 'vomit' ? 1.25
+                    : oj.mouthOpen * (1 + oj.mouthPulse * 0.14);
+                const mrx = oj.state === 'play' ? 60 : 50;
+                const mry = Math.max(9, 35 * open);
+                ctx.save();
+                ctx.beginPath(); ctx.ellipse(0, my, mrx, mry, 0, 0, Math.PI * 2); ctx.clip();
+                const mouthGrad = ctx.createRadialGradient(0, my - 8, 8, 0, my, 70);
+                mouthGrad.addColorStop(0, '#7f1d1d');
+                mouthGrad.addColorStop(1, '#2a0606');
+                ctx.fillStyle = mouthGrad;
+                ctx.fillRect(-mrx, my - mry, mrx * 2, mry * 2);
+                /* 舌 */
+                ctx.fillStyle = '#f472b6';
+                ctx.beginPath(); ctx.ellipse(0, my + mry * 0.72, mrx * 0.62, mry * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+                /* 上の歯 */
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(-mrx, my - mry, mrx * 2, Math.min(10, mry * 0.32));
+                ctx.strokeStyle = '#d1d5db'; ctx.lineWidth = 2;
+                for (let i = -3; i <= 3; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(i * mrx * 0.26, my - mry);
+                    ctx.lineTo(i * mrx * 0.26, my - mry + Math.min(10, mry * 0.32));
+                    ctx.stroke();
+                }
+                /* のどちんこ */
+                ctx.fillStyle = '#fb7185';
+                ctx.beginPath(); ctx.ellipse(0, my - mry + 13, 5.5, 8, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+                ctx.strokeStyle = '#be123c'; ctx.lineWidth = 6;
+                ctx.beginPath(); ctx.ellipse(0, my, mrx, mry, 0, 0, Math.PI * 2); ctx.stroke();
+            }
+
+            /* 汗 */
+            if (nearMax || (oj.state === 'vomit' && t < 0.55)) {
+                ctx.fillStyle = '#38bdf8';
+                for (const sx of [-1, 1]) {
+                    const sy = -46 + ((performance.now() * 0.05 + (sx > 0 ? 18 : 0)) % 34);
+                    ctx.beginPath();
+                    ctx.moveTo(sx * 88, sy - 10);
+                    ctx.quadraticCurveTo(sx * 97, sy + 4, sx * 88, sy + 9);
+                    ctx.quadraticCurveTo(sx * 79, sy + 4, sx * 88, sy - 10);
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
+
+            /* 吐く液体の本流（画面いっぱいに飛ぶ） */
+            if (oj.state === 'vomit' && t >= 0.55 && t < 2.1) {
+                ctx.save();
+                ctx.globalAlpha = 0.82;
+                const wob = Math.sin(performance.now() * 0.03) * 16;
+                const stream = ctx.createLinearGradient(0, cy + 40, 0, VH);
+                stream.addColorStop(0, '#bef264');
+                stream.addColorStop(1, '#65a30d');
+                ctx.fillStyle = stream;
+                ctx.beginPath();
+                ctx.moveTo(cx - 42, cy + 52);
+                ctx.quadraticCurveTo(cx - 120 + wob, cy + 120, cx - 170, VH + 10);
+                ctx.lineTo(cx + 170, VH + 10);
+                ctx.quadraticCurveTo(cx + 120 - wob, cy + 120, cx + 42, cy + 52);
+                ctx.closePath(); ctx.fill();
+                ctx.restore();
+            }
+
+            /* 怒りのパンチ（画面に向かって拳が迫る） */
+            if (oj.state === 'angry' && t >= 0.55) {
+                let fx, fy, fr, alpha = 1;
+                if (t < 1.15) {
+                    const k = ease((t - 0.55) / 0.6);
+                    fx = 332 + (200 - 332) * k;
+                    fy = 612 + (380 - 612) * k;
+                    fr = 36 + 66 * k;
+                } else if (t < 1.55) {
+                    fx = 200; fy = 380; fr = 104;
+                } else {
+                    const k = ease((t - 1.55) / 0.55);
+                    fx = 200 + 140 * k; fy = 380 + 260 * k; fr = 104 - 66 * k;
+                    alpha = 1 - k * 0.75;
+                }
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.strokeStyle = '#0f766e'; ctx.lineCap = 'round';
+                ctx.lineWidth = fr * 0.42;
+                ctx.beginPath(); ctx.moveTo(332, VH + 30); ctx.lineTo(fx + fr * 0.35, fy + fr * 0.55); ctx.stroke();
+                ctx.strokeStyle = '#ffd9b3';
+                ctx.lineWidth = fr * 0.34;
+                ctx.beginPath(); ctx.moveTo(fx + fr * 0.3, fy + fr * 0.5); ctx.lineTo(fx, fy + fr * 0.18); ctx.stroke();
+                const fistGrad = ctx.createRadialGradient(fx - fr * 0.3, fy - fr * 0.35, fr * 0.15, fx, fy, fr);
+                fistGrad.addColorStop(0, '#ffe7c7');
+                fistGrad.addColorStop(1, '#eda96f');
+                ctx.fillStyle = fistGrad;
+                for (let i = 0; i < 4; i++) {
+                    ctx.beginPath();
+                    ctx.arc(fx - fr * 0.55 + i * fr * 0.37, fy - fr * 0.52, fr * 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.beginPath(); ctx.ellipse(fx, fy, fr * 0.92, fr * 0.82, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.ellipse(fx - fr * 0.72, fy + fr * 0.28, fr * 0.34, fr * 0.48, 0.6, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = 'rgba(146,64,14,0.6)'; ctx.lineWidth = Math.max(3, fr * 0.05);
+                for (let i = 0; i < 4; i++) {
+                    ctx.beginPath();
+                    ctx.arc(fx - fr * 0.55 + i * fr * 0.37, fy - fr * 0.34, fr * 0.24, Math.PI * 0.15, Math.PI * 0.85);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawScreenCrack() {
+            if (!dropMonster.crack) return;
+            const ix = VW / 2, iy = 380;
+            ctx.save();
+            for (const pass of [[5, 'rgba(15,23,42,0.75)'], [2.2, 'rgba(255,255,255,0.95)']]) {
+                ctx.strokeStyle = pass[1];
+                ctx.lineWidth = pass[0];
+                ctx.lineCap = 'round';
+                for (let i = 0; i < 14; i++) {
+                    const ang = (i / 14) * Math.PI * 2 + Math.sin(i * 7.3) * 0.16;
+                    const len = 150 + ((i * 67) % 190);
+                    let px = ix, py = iy;
+                    ctx.beginPath(); ctx.moveTo(px, py);
+                    for (let segI = 1; segI <= 4; segI++) {
+                        const d = len * segI / 4;
+                        const wob = Math.sin(i * 13.7 + segI * 4.1) * 13;
+                        px = ix + Math.cos(ang) * d + Math.cos(ang + Math.PI / 2) * wob;
+                        py = iy + Math.sin(ang) * d + Math.sin(ang + Math.PI / 2) * wob;
+                        ctx.lineTo(px, py);
+                    }
+                    ctx.stroke();
+                }
+                for (const r of [42, 86, 138]) {
+                    ctx.beginPath();
+                    for (let i = 0; i <= 18; i++) {
+                        const ang = (i / 18) * Math.PI * 2;
+                        const rr = r + Math.sin(i * 5.3 + r) * 9;
+                        const px = ix + Math.cos(ang) * rr;
+                        const py = iy + Math.sin(ang) * rr;
+                        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                    }
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
+        function drawVomitSplats() {
+            for (const sp of dropMonster.splats) {
+                ctx.save();
+                ctx.globalAlpha = sp.alpha;
+                ctx.fillStyle = sp.color;
+                ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2); ctx.fill();
+                for (let i = 0; i < 5; i++) {
+                    const ang = i * 1.37 + sp.x * 0.01;
+                    ctx.beginPath();
+                    ctx.arc(sp.x + Math.cos(ang) * sp.r * 0.95, sp.y + Math.sin(ang) * sp.r * 0.8,
+                        sp.r * (0.22 + (i % 3) * 0.09), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.beginPath();
+                ctx.ellipse(sp.x + sp.r * 0.25, sp.y + sp.r + sp.drip * 0.5, sp.r * 0.16, sp.drip * 0.55, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
         function renderDropMode() {
             const bgGrad = ctx.createLinearGradient(0, TOP_BAR_H, 0, VH);
             bgGrad.addColorStop(0, '#0f172a');
@@ -3445,7 +4227,7 @@
                 ctx.lineWidth = 2;
                 ctx.beginPath();
                 ctx.moveTo(spawner.x, spawner.y + 18);
-                ctx.lineTo(spawner.x, 580);
+                ctx.lineTo(spawner.x, 600);
                 ctx.stroke();
                 ctx.setLineDash([]);
 
@@ -3532,21 +4314,24 @@
                 ctx.fill();
             }
 
-            drawHungryCharacter(
-                dropMonster.x,
-                dropMonster.y,
-                dropMonster.baseRadius,
-                dropMonster.scaleX,
-                dropMonster.scaleY,
-                dropMonster.mouthOpen,
-                dropMonster.eyeLookX,
-                dropMonster.eyeLookY,
-                dropMonster.happyTimer,
-                `${eatenCount}/${dropConfig.goal}`,
-                eatenCount >= dropConfig.goal,
-                true,
-                dropMonster.burpTimer
-            );
+            drawOjisan();
+            drawFullnessMeter();
+            drawVomitSplats();
+            drawScreenCrack();
+
+            const oj = dropMonster;
+            if (oj.state === 'clear') {
+                if (oj.flags.burp && oj.timer < 1.75) {
+                    drawBigText('ゲップ！', VW / 2, 452, 54, '#65a30d', -0.1);
+                } else {
+                    drawBigText('まんぷく！', VW / 2, 452, 50, '#f59e0b', -0.05);
+                }
+            } else if (oj.state === 'angry' && oj.timer < 1.15) {
+                drawBigText('たりなーい！！', VW / 2, 300, 45, '#ef4444', -0.06);
+            } else if (oj.state === 'vomit' && oj.timer >= 0.55 && oj.timer < 2.1) {
+                const pop = 1 + Math.max(0, 0.35 - (oj.timer - 0.55)) * 0.9;
+                drawBigText('オエーーー！', VW / 2, 292, 56 * pop, '#65a30d', 0.05);
+            }
         }
 
         function render() {
@@ -3559,6 +4344,12 @@
 
             ctx.translate(viewOffsetX, viewOffsetY);
             ctx.scale(viewScaleX, viewScaleY);
+            if (screenShake > 0.3) {
+                ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+                screenShake *= 0.86;
+            } else {
+                screenShake = 0;
+            }
 
             if (saveData.mode === 'DIG') {
                 renderDigMode();
@@ -3650,7 +4441,26 @@
             sfx.init();
             sfx.playPopButton();
             hideAllOverlays();
-            gameState = 'PLAYING';
+            gameState = stageSelectReturn;
+            if (gameState === 'MODE_SELECT') {
+                screenModes.classList.remove('hidden');
+            } else if (gameState === 'VICTORY') {
+                showResultScreen(true);
+            } else if (gameState === 'FAIL') {
+                showResultScreen(false);
+            }
+            updateFinishButton();
+        });
+
+        document.getElementById('btn-finish').addEventListener('click', () => {
+            sfx.init();
+            if (saveData.mode !== 'DROP' || gameState !== 'PLAYING' ||
+                dropMonster.state !== 'play' || finishRequested) return;
+            sfx.playPopButton();
+            finishRequested = true;
+            spawner.isDragging = false;
+            updateFinishButton();
+            if (spawner.dropQueue === 0 && balls.length === 0) judgeDrop();
         });
 
         document.getElementById('btn-result-action').addEventListener('click', () => {
@@ -3678,9 +4488,34 @@
             requestAnimationFrame(loop);
         }
 
+        /* 検証用 */
+        window.HB = {
+            state: () => gameState,
+            mode: () => saveData.mode,
+            eaten: () => eatenCount,
+            stock: () => stockBalls,
+            balls: () => balls.length,
+            ojisan: () => dropMonster.state,
+            range: () => dropConfig ? [dropConfig.fullMin, dropConfig.fullMax] : null,
+            setEaten: n => { eatenCount = n; },
+            judge: () => judgeDrop(),
+            startDrop: stage => {
+                saveData.mode = 'DROP';
+                if (stage) saveData.dropStage = stage;
+                startCurrentModeStage();
+            },
+            startDig: stage => {
+                saveData.mode = 'DIG';
+                if (stage) saveData.digStage = stage;
+                startCurrentModeStage();
+            },
+            openModes: () => openModeSelectScreen()
+        };
+
         window.onload = () => {
             resizeCanvas();
-            initDigStage(saveData.digStage);
+            if (saveData.mode === 'DROP') initDropStage(saveData.dropStage);
+            else initDigStage(saveData.digStage);
             openModeSelectScreen();
             requestAnimationFrame(loop);
         };
