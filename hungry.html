@@ -1699,7 +1699,8 @@
         function buildDropStageConfig(stageNum) {
             const presets = [
                 {
-                    goal: 40,
+                    goal: 35,
+                    stock: 40,
                     gates: [
                         { x: 130, y: 320, w: 125, mult: 2, add: 0 },
                         { x: 270, y: 320, w: 125, mult: 3, add: 0 }
@@ -1711,7 +1712,8 @@
                     spikes: []
                 },
                 {
-                    goal: 65,
+                    goal: 45,
+                    stock: 50,
                     gates: [
                         { x: 200, y: 270, w: 135, mult: 2, add: 0 },
                         { x: 125, y: 465, w: 120, mult: 2, add: 0 },
@@ -1727,7 +1729,8 @@
                     spikes: []
                 },
                 {
-                    goal: 80,
+                    goal: 52,
+                    stock: 50,
                     gates: [
                         { x: 125, y: 340, w: 120, mult: 3, add: 0 },
                         { x: 275, y: 340, w: 120, mult: 0, add: 12 }
@@ -1739,7 +1742,8 @@
                     spikes: []
                 },
                 {
-                    goal: 95,
+                    goal: 42,
+                    stock: 60,
                     gates: [
                         { x: 120, y: 290, w: 115, mult: 2, add: 0 },
                         { x: 280, y: 290, w: 115, mult: 3, add: 0 },
@@ -1753,7 +1757,7 @@
                     spinners: [],
                     sliders: [],
                     pins: [],
-                    spikes: [{ x: 200, y: 390, w: 68 }]
+                    spikes: [{ x: 200, y: 390, w: 46 }]
                 }
             ];
 
@@ -1762,7 +1766,8 @@
                 cfg = JSON.parse(JSON.stringify(presets[stageNum - 1]));
             } else {
             cfg = {
-                goal: 70 + stageNum * 10,
+                goal: 44 + Math.min(8, stageNum - 5),
+                stock: 70,
                 gates: [
                     { x: 125, y: 290, w: 120, mult: 2, add: 0 },
                     { x: 275, y: 290, w: 120, mult: 3, add: 0 },
@@ -1775,12 +1780,14 @@
                 spinners: stageNum % 2 === 0 ? [{ x: 200, y: 385, len: 90, speed: 2.4 }] : [],
                 sliders: stageNum % 2 === 1 ? [{ x: 200, y: 210, w: 95, minX: 95, maxX: 305, speed: 125 }] : [],
                 pins: [],
-                spikes: stageNum % 3 === 0 ? [{ x: 200, y: 385, w: 64 }] : []
+                spikes: stageNum % 3 === 0 ? [{ x: 200, y: 385, w: 44 }] : []
             };
             }
-            /* 満腹のちょうどいい範囲: goal〜goal+30%（少なすぎ・食べすぎは失敗） */
+            /* 満腹のちょうどいい範囲: goal〜goal+42%。
+               ボール量（stock）は全ステージ、欲張って増殖させ続ければ
+               ちゃんと食べすぎ（上限超え）になるだけ用意する */
             cfg.fullMin = cfg.goal;
-            cfg.fullMax = cfg.goal + Math.max(12, Math.round(cfg.goal * 0.3));
+            cfg.fullMax = Math.round(cfg.goal * 1.42);
             return cfg;
         }
 
@@ -2074,7 +2081,7 @@
             lavaDrops = [];
             particles = [];
             gagPuffs = [];
-            stockBalls = STARTING_DROP_BALLS;
+            stockBalls = dropConfig.stock || STARTING_DROP_BALLS;
             eatenCount = 0;
             noBallTimer = 0;
 
@@ -3128,8 +3135,8 @@
                         const ny = dy / d;
                         b.x = bmp.x + nx * minD;
                         b.y = bmp.y + ny * minD;
-                        b.vx = nx * 240;
-                        b.vy = ny * 240;
+                        b.vx = nx * 190;
+                        b.vy = ny * 190;
                         bmp.pulse = 1;
                         sfx.playBumper();
                     }
@@ -3251,8 +3258,17 @@
                 }
 
                 if (b.y > VH - 14) {
-                    spawnParticles(b.x, VH - 18, b.color, 5, 80);
-                    balls.splice(i, 1);
+                    b.bounces = (b.bounces || 0) + 1;
+                    if (b.bounces <= 2 && Math.abs(b.x - dropMonster.x) > 62) {
+                        /* おじさんの横に落ちても跳ねて口へ戻ってくる */
+                        b.y = VH - 16;
+                        b.vy = -300;
+                        b.vx = (dropMonster.x - b.x) * 1.15;
+                        sfx.playBumper();
+                    } else {
+                        spawnParticles(b.x, VH - 18, b.color, 5, 80);
+                        balls.splice(i, 1);
+                    }
                 }
             }
 
