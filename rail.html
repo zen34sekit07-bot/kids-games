@@ -54,6 +54,13 @@
   .sbtn:active { transform:translateY(2px); box-shadow:none; }
   .sbtn:disabled { opacity:.45; box-shadow:none; cursor:default; }
   #settings-btn { margin-left:auto; font-size:25px; }
+  #view-btn { width:auto; min-width:82px; border-radius:999px; font-size:20px; font-weight:900; padding:0 12px; }
+  #view-btn.on { background:#e0f2fe; border-color:#0284c7; color:#075985; box-shadow:0 3px 0 rgba(2,132,199,.45), 0 0 0 3px #7dd3fc; }
+  /* 3D first-person view: canvas draws the whole scene */
+  #stage.view3d .mount, #stage.view3d .hill, #stage.view3d .cloud,
+  #stage.view3d #stars, #stage.view3d .sun { display:none; }
+  #stage.view3d #vehicle { display:none !important; }
+  #stage.view3d #hint { bottom:124px; text-shadow:0 2px 0 rgba(20,60,30,.65), 0 0 10px rgba(20,60,30,.5); }
   button:disabled { pointer-events:none; }
   /* ---------- stage ---------- */
   #stage {
@@ -303,6 +310,7 @@
   <div class="bar-row">
     <button class="rbtn mode-btn on" data-mode="train" id="tab-train" aria-label="でんしゃ">🚃</button>
     <button class="rbtn mode-btn" data-mode="car" id="tab-car" aria-label="くるま">🚗</button>
+    <button class="rbtn" id="view-btn" aria-label="3Dビュー" aria-pressed="false">🎥3D</button>
     <button class="rbtn" id="settings-btn" aria-label="せってい">⚙</button>
   </div>
   <div class="bar-row">
@@ -515,6 +523,9 @@ let puffs = [];                   // smoke/exhaust particles
 let confetti = [];                // celebration particles
 let puffTimer = 0;
 let muted = false;
+let view3d = false;               // first-person 3D ride view
+let camRoll = 0;
+let camInfo = { height: 0, gaze: 0, roll: 0 };
 
 /* ---- tap-to-jump (while running): in-place jump + rapid-tap flyaway ---- */
 const JUMP_DUR = 0.6, JUMP_H = 50;
@@ -947,6 +958,7 @@ function spawnSparkles(x, y){
   }
 }
 function drawParticles(dt){
+  if (view3d) puffs = [];
   puffs = puffs.filter(p => p.age < p.life);
   for (const p of puffs) {
     p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += 13 * dt;
@@ -1025,6 +1037,437 @@ function puffOrigin(p){
   };
 }
 
+
+/* ================= 3D first-person ride view =================
+   The drawn line becomes a course on the ground plane (screen x -> world X,
+   screen y -> world Z). The camera rides at the vehicle's position and
+   looks ahead along the track. Jumping works exactly like 2D (in place,
+   progress frozen): the camera rises, and the gaze starts straight ahead,
+   tilts down to the landing rail as it nears the apex, then returns. */
+function draw3D(ts){
+  const W = stage.clientWidth, H = stage.clientHeight;
+  if (W < 10 || H < 10) return;
+  const hasPath = samples.length >= 2 && totalLen >= 10;
+  let pts, tot;
+  if (hasPath) { pts = samples; tot = totalLen; }
+  else {
+    pts = [];
+    for (let i = 0; i <= 20; i++) pts.push({ x: W / 2, y: H + 320 - i * 70, cum: i * 70 });
+    tot = 1400;
+  }
+  function pAt(d){
+    d = Math.max(0, Math.min(tot, d));
+    let lo = 0, hi = pts.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (pts[mid].cum < d) lo = mid + 1; else hi = mid; }
+    const i = Math.max(1, lo), a = pts[i - 1], b = pts[i];
+    const seg = Math.max(0.0001, b.cum - a.cum);
+    const f = Math.max(0, Math.min(1, (d - a.cum) / seg));
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f,
+             ang: Math.atan2(b.y - a.y, b.x - a.x) };
+  }
+  const cur = phase === "running" ? runDist : (phase === "done" ? tot : 0);
+  const cp = pAt(cur);
+  const endP = pAt(tot), preEnd = pAt(Math.max(0, tot - 8));
+  const endDir = { x: Math.cos(endP.ang), y: Math.sin(endP.ang) };
+  function aheadPoint(dist){
+    if (cur + dist <= tot) return pAt(cur + dist);
+    const over = cur + dist - tot;
+    return { x: endP.x + endDir.x * over, y: endP.y + endDir.y * over, ang: endP.ang };
+  }
+
+  /* camera height: base + jump (same timing/height feel as 2D) + flyaway */
+  const bob = (phase === "running" && !jumping && !flying) ? Math.sin(ts / 95) * 1.3 : 0;
+  const camH = 52 + jumpOffsetNow() * 0.82 + (flying ? -flyOffsetY() * 0.92 : 0) + bob;
+
+  /* gaze: straight ahead -> landing rail near jump apex -> straight again */
+  let gaze = 0;
+  if (jumping) {
+    const u = Math.min(1, jumpT / JUMP_DUR);
+    const ss = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+    gaze = u < 0.5 ? ss(u / 0.5) : (u < 0.85 ? 1 : 1 - ss((u - 0.85) / 0.15));
+  } else if (flying) gaze = 0.85;
+  const ahead = aheadPoint(150);
+  const landing = aheadPoint(92);
+  const target = {
+    x: ahead.x + (landing.x - ahead.x) * gaze,
+    y: 52 + (0 - 52) * gaze * 0.88,
+    z: ahead.y + (landing.y - ahead.y) * gaze
+  };
+  const C = { x: cp.x, y: camH, z: cp.y };
+  let fwd = { x: target.x - C.x, y: target.y - C.y, z: target.z - C.z };
+  const fl = Math.hypot(fwd.x, fwd.y, fwd.z) || 1;
+  fwd = { x: fwd.x / fl, y: fwd.y / fl, z: fwd.z / fl };
+  /* right = cross(fwd, up), up=+Y: facing east(+X) -> right is south(+Z) */
+  let right = { x: -fwd.z, y: 0, z: fwd.x };
+  const rl = Math.hypot(right.x, right.z) || 1;
+  right = { x: right.x / rl, y: 0, z: right.z / rl };
+  const camUp = {
+    x: right.y * fwd.z - right.z * fwd.y,
+    y: right.z * fwd.x - right.x * fwd.z,
+    z: right.x * fwd.y - right.y * fwd.x
+  };
+
+  /* banking roll on curves */
+  let dAng = pAt(Math.min(tot, cur + 140)).ang - pAt(Math.min(tot, cur + 25)).ang;
+  while (dAng > Math.PI) dAng -= Math.PI * 2;
+  while (dAng < -Math.PI) dAng += Math.PI * 2;
+  const rollTarget = Math.max(-0.16, Math.min(0.16, dAng * 0.18));
+  camRoll += (rollTarget - camRoll) * 0.055;
+  camInfo = { height: camH, gaze, roll: camRoll };
+
+  const focal = H * 0.78;
+  const cosR = Math.cos(camRoll), sinR = Math.sin(camRoll);
+  function project(wx, wy, wz){
+    const rx = wx - C.x, ry = wy - C.y, rz = wz - C.z;
+    const cx = rx * right.x + ry * right.y + rz * right.z;
+    const cy = rx * camUp.x + ry * camUp.y + rz * camUp.z;
+    const cz = rx * fwd.x + ry * fwd.y + rz * fwd.z;
+    if (cz < 7) return null;
+    let sx = cx / cz * focal, sy = -cy / cz * focal;
+    const ox = sx * cosR - sy * sinR, oy = sx * sinR + sy * cosR;
+    return { x: W / 2 + ox, y: H / 2 + oy, cz, scale: focal / cz };
+  }
+  const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+
+  /* sky */
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  if (night) { sky.addColorStop(0, "#101a3d"); sky.addColorStop(0.55, "#26356b"); sky.addColorStop(1, "#4a5d96"); }
+  else { sky.addColorStop(0, "#2f8fd8"); sky.addColorStop(0.5, "#74c2f2"); sky.addColorStop(1, "#cdeffb"); }
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  /* horizon (ground plane vanishing line, tilted by roll) */
+  const horizonPt = project(C.x + fwd.x * 4000, 0, C.z + fwd.z * 4000);
+  const horizonY = horizonPt ? horizonPt.y : H * 0.52;
+  const heading = Math.atan2(fwd.x, fwd.z);
+
+  if (night) {
+    ctx.fillStyle = "#fffbe8";
+    for (let i = 0; i < 90; i++) {
+      const sx = hash(i * 3.1) * W, sy = hash(i * 7.7) * H * 0.45;
+      ctx.globalAlpha = 0.35 + hash(i) * 0.65;
+      ctx.beginPath(); ctx.arc(sx, sy, 1 + hash(i * 5) * 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.shadowColor = "rgba(253,246,201,.9)"; ctx.shadowBlur = 24;
+    ctx.fillStyle = "#fdf6c9";
+    ctx.beginPath(); ctx.arc(W * 0.82, H * 0.13, 27, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#26356b";
+    ctx.beginPath(); ctx.arc(W * 0.82 + 13, H * 0.13 - 7, 23, 0, Math.PI * 2); ctx.fill();
+  } else {
+    const sunX = W * 0.82 - Math.sin(heading) * 60, sunY = H * 0.13;
+    const sg = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 95);
+    sg.addColorStop(0, "rgba(255,253,231,1)");
+    sg.addColorStop(0.32, "rgba(255,240,160,.95)");
+    sg.addColorStop(0.55, "rgba(255,217,59,.55)");
+    sg.addColorStop(1, "rgba(255,217,59,0)");
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(sunX, sunY, 95, 0, Math.PI * 2); ctx.fill();
+  }
+
+  /* distant mountains, parallax by heading */
+  ctx.save();
+  ctx.translate(W / 2, horizonY);
+  ctx.rotate(camRoll);
+  ctx.fillStyle = night ? "rgba(58,76,128,.85)" : "rgba(110,165,205,.75)";
+  ctx.beginPath();
+  ctx.moveTo(-W, 4);
+  for (let i = 0; i <= 12; i++) {
+    const mx = -W + (i / 12) * W * 2;
+    const peak = 34 + hash(Math.floor(heading * 3) + i * 1.7) * 74;
+    ctx.lineTo(mx + W / 12, -peak);
+    ctx.lineTo(mx + W / 6, 4);
+  }
+  ctx.closePath(); ctx.fill();
+  /* ground */
+  const gg = ctx.createLinearGradient(0, 0, 0, H);
+  if (night) { gg.addColorStop(0, "#33573b"); gg.addColorStop(1, "#1f3a28"); }
+  else { gg.addColorStop(0, "#8fd06f"); gg.addColorStop(0.45, "#67b34e"); gg.addColorStop(1, "#4c9440"); }
+  ctx.fillStyle = gg;
+  ctx.fillRect(-W * 1.5, 0, W * 3, H * 3);
+  ctx.restore();
+
+  /* clouds as world billboards */
+  for (let i = 0; i < 14; i++) {
+    const wx = cp.x + (hash(i * 13.3) - 0.5) * 2600;
+    const wz = cp.y + (hash(i * 29.7) - 0.5) * 2600;
+    const pr = project(wx, 230 + hash(i * 7) * 130, wz);
+    if (!pr || pr.cz > 2400 || pr.cz < 380) continue;
+    const cw = 95 * pr.scale;
+    if (cw < 8) continue;
+    ctx.fillStyle = night ? "rgba(190,205,240,.35)" : "rgba(255,255,255,.92)";
+    ctx.beginPath();
+    ctx.ellipse(pr.x, pr.y, cw, cw * 0.3, 0, 0, Math.PI * 2);
+    ctx.ellipse(pr.x - cw * 0.45, pr.y + cw * 0.08, cw * 0.55, cw * 0.22, 0, 0, Math.PI * 2);
+    ctx.ellipse(pr.x + cw * 0.48, pr.y + cw * 0.06, cw * 0.6, cw * 0.24, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /* collect drawables, painter-sorted far -> near */
+  const drawables = [];
+  const halfW = mode === "train" ? 15 : 21;
+  const perpOf = ang => ({ x: -Math.sin(ang), z: Math.cos(ang) });
+
+  /* grass tufts / flowers on a world grid around the course */
+  let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+    if (p.y < minZ) minZ = p.y; if (p.y > maxZ) maxZ = p.y;
+  }
+  for (let gx = Math.floor((minX - 260) / 85); gx <= (maxX + 260) / 85; gx++) {
+    for (let gz = Math.floor((minZ - 260) / 85); gz <= (maxZ + 260) / 85; gz++) {
+      const h1 = hash(gx * 31.7 + gz * 17.3);
+      if (h1 < 0.42) continue;
+      const wx = gx * 85 + h1 * 50, wz = gz * 85 + hash(gx + gz * 3.3) * 50;
+      const pr = project(wx, 0, wz);
+      if (!pr || pr.cz > 850 || pr.x < -40 || pr.x > W + 40 || pr.y > H + 30) continue;
+      drawables.push({ depth: pr.cz, draw: () => {
+        const s = Math.max(1.6, 7 * pr.scale);
+        ctx.strokeStyle = night ? "#2c5a35" : "#3f8f35";
+        ctx.lineWidth = Math.max(1, s * 0.22);
+        ctx.beginPath();
+        ctx.moveTo(pr.x - s * 0.5, pr.y); ctx.lineTo(pr.x - s * 0.25, pr.y - s);
+        ctx.moveTo(pr.x, pr.y); ctx.lineTo(pr.x, pr.y - s * 1.25);
+        ctx.moveTo(pr.x + s * 0.5, pr.y); ctx.lineTo(pr.x + s * 0.3, pr.y - s * 0.9);
+        ctx.stroke();
+        if (h1 > 0.86) {
+          ctx.fillStyle = ["#ff6ec7", "#ffd93b", "#ffffff"][Math.floor(h1 * 97) % 3];
+          ctx.beginPath(); ctx.arc(pr.x, pr.y - s * 1.3, Math.max(1.4, s * 0.34), 0, Math.PI * 2); ctx.fill();
+        }
+      }});
+    }
+  }
+
+  /* track ribbon + rails/dashes + sleepers */
+  const step = 12;
+  for (let d = 0; d < tot; d += step) {
+    const p0 = pAt(d), p1 = pAt(Math.min(tot, d + step));
+    const pp0 = perpOf(p0.ang), pp1 = perpOf(p1.ang);
+    const c = [
+      project(p0.x - pp0.x * halfW, 0, p0.y - pp0.z * halfW),
+      project(p0.x + pp0.x * halfW, 0, p0.y + pp0.z * halfW),
+      project(p1.x + pp1.x * halfW, 0, p1.y + pp1.z * halfW),
+      project(p1.x - pp1.x * halfW, 0, p1.y - pp1.z * halfW)
+    ];
+    if (c.some(q => !q)) continue;
+    const depth = (c[0].cz + c[2].cz) / 2;
+    if (depth > 1500 || depth < 25) continue;
+    const segIdx = Math.floor(d / step);
+    drawables.push({ depth, draw: () => {
+      ctx.beginPath();
+      ctx.moveTo(c[0].x, c[0].y); ctx.lineTo(c[1].x, c[1].y);
+      ctx.lineTo(c[2].x, c[2].y); ctx.lineTo(c[3].x, c[3].y);
+      ctx.closePath();
+      if (mode === "car") ctx.fillStyle = segIdx % 2 ? "#767e88" : "#6b7280";
+      else ctx.fillStyle = segIdx % 2 ? "#b9906a" : "#a87f58";
+      ctx.fill();
+    }});
+    if (mode === "train") {
+      for (const off of [-8.5, 8.5]) {
+        const a = project(p0.x + pp0.x * off, 1.6, p0.y + pp0.z * off);
+        const b = project(p1.x + pp1.x * off, 1.6, p1.y + pp1.z * off);
+        if (!a || !b) continue;
+        drawables.push({ depth: depth - 0.4, draw: () => {
+          ctx.strokeStyle = "#e8eef4";
+          ctx.lineWidth = Math.min(9, Math.max(1.2, 2.2 * a.scale));
+          ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }});
+      }
+    } else if (segIdx % 2 === 0) {
+      const a = project(p0.x, 0.8, p0.y), b = project(p1.x, 0.8, p1.y);
+      if (a && b) drawables.push({ depth: depth - 0.4, draw: () => {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = Math.max(1.2, 3.4 * a.scale);
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }});
+    }
+  }
+  if (mode === "train") {
+    for (let d = 8; d < tot; d += 17) {
+      const p = pAt(d), pp = perpOf(p.ang);
+      const a = project(p.x - pp.x * (halfW + 3), 0.7, p.y - pp.z * (halfW + 3));
+      const b = project(p.x + pp.x * (halfW + 3), 0.7, p.y + pp.z * (halfW + 3));
+      if (!a || !b || a.cz > 1200 || a.cz < 32) continue;
+      drawables.push({ depth: a.cz - 0.2, draw: () => {
+        ctx.strokeStyle = "#7a4e2a";
+        ctx.lineWidth = Math.min(15, Math.max(1.4, 3.4 * a.scale));
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }});
+    }
+  }
+
+  /* scenery beside the course */
+  for (let d = 55; d < tot; d += 82) {
+    const p = pAt(d), pp = perpOf(p.ang);
+    for (const sideSign of [-1, 1]) {
+      const h1 = hash(d * 0.37 + sideSign * 13.1);
+      if (h1 < 0.3) continue;
+      const off = sideSign * (108 + h1 * 105);
+      const wx = p.x + pp.x * off, wz = p.y + pp.z * off;
+      const base = project(wx, 0, wz);
+      if (!base || base.cz < 42 || base.cz > 1250 || base.x < -180 || base.x > W + 180) continue;
+      const kind = hash(d * 1.13 + sideSign * 7.7);
+      drawables.push({ depth: base.cz, draw: () => {
+        const s = base.scale;
+        if (kind < 0.62) { /* tree */
+          const th = 47 * s;
+          ctx.fillStyle = "#7a4e2a";
+          ctx.fillRect(base.x - 3.2 * s, base.y - th * 0.42, 6.4 * s, th * 0.42);
+          ctx.fillStyle = night ? "#2e6b3e" : "#3f9e4d";
+          ctx.beginPath(); ctx.arc(base.x, base.y - th * 0.72, th * 0.34, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = night ? "#35784a" : "#54b765";
+          ctx.beginPath(); ctx.arc(base.x - th * 0.22, base.y - th * 0.52, th * 0.24, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(base.x + th * 0.22, base.y - th * 0.55, th * 0.25, 0, Math.PI * 2); ctx.fill();
+          if (kind < 0.2) {
+            ctx.fillStyle = "#ff5d5d";
+            for (let i = 0; i < 5; i++) {
+              ctx.beginPath();
+              ctx.arc(base.x + (hash(d + i) - 0.5) * th * 0.55, base.y - th * (0.5 + hash(d * 2 + i) * 0.4),
+                      Math.max(1.3, 2.6 * s), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (kind < 0.84) { /* house */
+          const hw = 44 * s, hh = 34 * s;
+          ctx.fillStyle = night ? "#8a7a68" : "#fff3d6";
+          ctx.fillRect(base.x - hw / 2, base.y - hh, hw, hh);
+          ctx.fillStyle = night ? "#7a3b34" : "#e5534b";
+          ctx.beginPath();
+          ctx.moveTo(base.x - hw * 0.62, base.y - hh);
+          ctx.lineTo(base.x, base.y - hh - 24 * s);
+          ctx.lineTo(base.x + hw * 0.62, base.y - hh);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = night ? "#ffd93b" : "#a5dcf9";
+          ctx.fillRect(base.x - hw * 0.3, base.y - hh * 0.68, hw * 0.2, hh * 0.3);
+          ctx.fillRect(base.x + hw * 0.12, base.y - hh * 0.68, hw * 0.2, hh * 0.3);
+          ctx.fillStyle = "#8a5a33";
+          ctx.fillRect(base.x - hw * 0.09, base.y - hh * 0.48, hw * 0.18, hh * 0.48);
+        } else { /* signpost */
+          const sh = 44 * s;
+          ctx.strokeStyle = "#8a5a33";
+          ctx.lineWidth = Math.max(1.6, 4 * s);
+          ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(base.x, base.y - sh); ctx.stroke();
+          ctx.fillStyle = "#fff8e6";
+          ctx.strokeStyle = "#d8a03c"; ctx.lineWidth = Math.max(1, 2 * s);
+          const bw2 = 40 * s, bh2 = 17 * s;
+          ctx.beginPath(); ctx.roundRect(base.x - bw2 / 2, base.y - sh - bh2 / 2, bw2, bh2, 4 * s);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#e5534b";
+          ctx.font = "900 " + Math.max(7, 12 * s) + "px sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("→", base.x, base.y - sh + 1);
+        }
+      }});
+    }
+  }
+
+  /* goal arch + checkered banner */
+  if (hasPath) {
+    const gp = pAt(tot), pp = perpOf(gp.ang);
+    const l0 = project(gp.x - pp.x * 34, 0, gp.y - pp.z * 34);
+    const r0 = project(gp.x + pp.x * 34, 0, gp.y + pp.z * 34);
+    const l1 = project(gp.x - pp.x * 34, 82, gp.y - pp.z * 34);
+    const r1 = project(gp.x + pp.x * 34, 82, gp.y + pp.z * 34);
+    if (l0 && r0 && l1 && r1) {
+      drawables.push({ depth: l0.cz - 1, draw: () => {
+        ctx.strokeStyle = "#6d4c41";
+        ctx.lineWidth = Math.max(2, 5 * l0.scale);
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(l0.x, l0.y); ctx.lineTo(l1.x, l1.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(r0.x, r0.y); ctx.lineTo(r1.x, r1.y); ctx.stroke();
+        const cols = 8, rows = 2;
+        for (let i = 0; i < cols; i++) {
+          for (let j = 0; j < rows; j++) {
+            const fx0 = i / cols, fx1 = (i + 1) / cols;
+            const topY0 = l1.y + (r1.y - l1.y) * fx0, topY1 = l1.y + (r1.y - l1.y) * fx1;
+            const bh = 17 * l0.scale;
+            ctx.fillStyle = (i + j) % 2 === 0 ? "#212121" : "#ffffff";
+            ctx.beginPath();
+            ctx.moveTo(l1.x + (r1.x - l1.x) * fx0, topY0 + j * bh);
+            ctx.lineTo(l1.x + (r1.x - l1.x) * fx1, topY1 + j * bh);
+            ctx.lineTo(l1.x + (r1.x - l1.x) * fx1, topY1 + (j + 1) * bh);
+            ctx.lineTo(l1.x + (r1.x - l1.x) * fx0, topY0 + (j + 1) * bh);
+            ctx.closePath(); ctx.fill();
+          }
+        }
+      }});
+    }
+  }
+
+  drawables.sort((a, b) => b.depth - a.depth);
+  for (const d of drawables) d.draw();
+
+  /* night headlight */
+  if (night) {
+    const hg = ctx.createRadialGradient(W / 2, H * 0.86, 30, W / 2, H * 0.62, H * 0.75);
+    hg.addColorStop(0, "rgba(255,240,170,.34)");
+    hg.addColorStop(1, "rgba(255,240,170,0)");
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  /* vehicle nose (first-person foreground) */
+  const noseDip = jumping ? Math.sin(Math.min(1, jumpT / JUMP_DUR) * Math.PI) * 13 : bob * 1.6;
+  ctx.save();
+  ctx.translate(W / 2, H + noseDip);
+  ctx.rotate(camRoll * 0.55);
+  if (mode === "train") {
+    ctx.fillStyle = "#d63a32";
+    ctx.beginPath();
+    ctx.moveTo(-W * 0.34, 0);
+    ctx.quadraticCurveTo(-W * 0.3, -H * 0.095, -W * 0.16, -H * 0.115);
+    ctx.lineTo(W * 0.16, -H * 0.115);
+    ctx.quadraticCurveTo(W * 0.3, -H * 0.095, W * 0.34, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#b02a24";
+    ctx.fillRect(-W * 0.34, -H * 0.045, W * 0.68, H * 0.045);
+    ctx.fillStyle = "#263238";
+    ctx.beginPath(); ctx.roundRect(-W * 0.17, -H * 0.11, W * 0.34, H * 0.045, 12); ctx.fill();
+    ctx.fillStyle = "rgba(165,220,249,.75)";
+    ctx.beginPath(); ctx.roundRect(-W * 0.155, -H * 0.105, W * 0.14, H * 0.035, 9); ctx.fill();
+    for (const sx of [-1, 1]) {
+      ctx.fillStyle = night ? "#fff59d" : "#fffde7";
+      ctx.beginPath(); ctx.arc(sx * W * 0.21, -H * 0.062, Math.max(7, W * 0.026), 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#8e1414"; ctx.lineWidth = 3; ctx.stroke();
+    }
+  } else {
+    ctx.fillStyle = "#2f7fd0";
+    ctx.beginPath();
+    ctx.moveTo(-W * 0.42, 0);
+    ctx.quadraticCurveTo(-W * 0.36, -H * 0.1, -W * 0.18, -H * 0.125);
+    ctx.lineTo(W * 0.18, -H * 0.125);
+    ctx.quadraticCurveTo(W * 0.36, -H * 0.1, W * 0.42, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.35)";
+    ctx.beginPath(); ctx.ellipse(0, -H * 0.105, W * 0.13, H * 0.018, 0, 0, Math.PI * 2); ctx.fill();
+    for (const sx of [-1, 1]) {
+      ctx.fillStyle = night ? "#fff59d" : "#fffde7";
+      ctx.beginPath(); ctx.ellipse(sx * W * 0.29, -H * 0.045, W * 0.055, H * 0.02, sx * 0.25, 0, Math.PI * 2); ctx.fill();
+    }
+    /* steering wheel */
+    ctx.strokeStyle = "#263238";
+    ctx.lineWidth = Math.max(7, W * 0.02);
+    ctx.beginPath(); ctx.arc(0, H * 0.045, W * 0.17, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    ctx.lineWidth = Math.max(5, W * 0.014);
+    ctx.beginPath();
+    ctx.moveTo(-W * 0.15, H * 0.005); ctx.lineTo(W * 0.15, H * 0.005);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  /* soft vignette */
+  const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.95);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, "rgba(10,30,60,.22)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
+}
+
 /* ================= render loop ================= */
 function startJump(p){
   jumping = true; jumpT = 0; jumpCount++;
@@ -1035,8 +1478,8 @@ function frame(ts){
   const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
   lastTs = ts;
   ctx.clearRect(0, 0, cv.width, cv.height);
-  drawTrack();
-  drawFlag(ts);
+  if (view3d) draw3D(ts);
+  else { drawTrack(); drawFlag(ts); }
   if (phase === "running") {
     if (flying) {
       // path progress frozen while flying; sparkle trail on the way up/down
@@ -1060,17 +1503,18 @@ function frame(ts){
     } else {
       runDist += runSpeed * dt;
     }
-    const p = placeVehicle(runDist);
+    const p = view3d ? posAt(runDist) : placeVehicle(runDist);
+    if (view3d) vehicleEl.style.display = "none";
     if (!jumping && !flying) {
       puffTimer -= dt;
       if (p && puffTimer <= 0) { const o = puffOrigin(p); spawnPuff(o.x, o.y); puffTimer = mode === "train" ? 0.13 : 0.2; }
     }
     if (!jumping && !flying && runDist >= totalLen) {
       runDist = totalLen;
-      placeVehicle(runDist);
+      if (!view3d) placeVehicle(runDist);
       arrive();
     }
-  } else if (samples.length >= 2) {
+  } else if (samples.length >= 2 && !view3d) {
     placeVehicle(phase === "done" ? totalLen : 0);
   } else {
     vehicleEl.style.display = "none";
@@ -1101,6 +1545,7 @@ function syncButtons(){
   });
   if (phase === "running") hintEl.textContent = mode === "train" ? "🚃 タップで ジャンプ！" : "🚗 タップで ジャンプ！";
   else if (phase === "done") hintEl.textContent = "🎉 とうちゃく！";
+  else if (view3d) hintEl.textContent = hasPath ? "「はっしゃ！」をおしてね 🎥" : "2Dにもどして せんを かいてね";
   else hintEl.textContent = hasPath ? "「はっしゃ！」をおしてね" : "ゆびで せんを かいてね ✏️";
 }
 
@@ -1120,6 +1565,7 @@ cv.addEventListener("pointerdown", ev => {
   ensureAudio();
   const p = evPos(ev);
   if (phase === "running") { onRunTap(); ev.preventDefault(); return; }
+  if (view3d) { ev.preventDefault(); return; }
   if (phase === "done") { rawPts = []; samples = []; totalLen = 0; puffs = []; confetti = []; phase = "draw"; }
   drawing = true;
   try { cv.setPointerCapture(ev.pointerId); } catch(e) {}
@@ -1188,6 +1634,16 @@ function clearAll(){
   syncButtons();
 }
 clearBtn.addEventListener("click", clearAll);
+const viewBtn = document.getElementById("view-btn");
+function setView3d(on){
+  view3d = !!on;
+  stage.classList.toggle("view3d", view3d);
+  viewBtn.classList.toggle("on", view3d);
+  viewBtn.setAttribute("aria-pressed", view3d ? "true" : "false");
+  if (view3d) vehicleEl.style.display = "none";
+  syncButtons();
+}
+viewBtn.addEventListener("click", () => { ensureAudio(); setView3d(!view3d); sndTap(); });
 function syncSoundToggle(){
   soundToggle.textContent = muted ? "🔇 オフ" : "🔊 オン";
   soundToggle.classList.toggle("off", muted);
@@ -1370,6 +1826,9 @@ window.DR = {
   pathLength(){ return totalLen; },
   sampleAt(d){ return posAt(d); },
   vehiclePos(){ if (!samples.length) return null; const p = posAt(phase === "running" ? runDist : (phase === "done" ? totalLen : 0)); return { x: p.x, y: p.y }; },
+  get view3d(){ return view3d; },
+  setView3d,
+  camInfo(){ return { ...camInfo }; },
   setMode, launch, clear: clearAll
 };
 
