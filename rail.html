@@ -898,7 +898,7 @@ function drawFlag(ts){
   const ang = Math.atan2(e.y - p0.y, e.x - p0.x);
   const tx = Math.cos(ang), ty = Math.sin(ang);
   const dirx = tx >= 0 ? 1 : -1;
-  const bx = e.x + tx * 16, by = e.y + ty * 16;      // pole base, just past the goal
+  const bx = Math.max(24, Math.min(stage.clientWidth - 58, e.x + tx * 16)), by = e.y + ty * 16; // pole base, kept on screen
   const poleH = 88, topY = by - poleH;
   // ground shadow
   ctx.beginPath(); ctx.fillStyle = "rgba(40,80,40,.25)";
@@ -1022,6 +1022,8 @@ function placeVehicle(d){
     p.y += flyOffsetY();
   }
   const flip = Math.cos(p.ang) < 0;
+  p.x = Math.max(58, Math.min(stage.clientWidth - 58, p.x));
+  p.y = Math.max(56, p.y);
   vehicleEl.style.display = "block";
   vehicleEl.style.transform =
     "translate(" + p.x + "px," + p.y + "px) rotate(" + p.ang + "rad) scale(1," + (flip ? -1 : 1) + ") translate(-50%,-" + VEHICLE_ANCHOR[mode] + "%)";
@@ -1301,20 +1303,28 @@ function draw3D(ts){
     }
   }
 
-  /* scenery beside the course */
-  for (let d = 55; d < tot; d += 82) {
+  /* scenery beside the course: houses/signs are capped within a stretch
+     of course so they never crowd the view */
+  const placedAt = { tree: [], house: [], sign: [] };
+  const nearCount = (cat, d, range) => placedAt[cat].filter(pd => Math.abs(pd - d) < range).length;
+  for (let d = 55; d < tot; d += 118) {
     const p = pAt(d), pp = perpOf(p.ang);
     for (const sideSign of [-1, 1]) {
       const h1 = hash(d * 0.37 + sideSign * 13.1);
-      if (h1 < 0.3) continue;
-      const off = sideSign * (108 + h1 * 105);
+      if (h1 < 0.42) continue;
+      const off = sideSign * (130 + h1 * 110);
       const wx = p.x + pp.x * off, wz = p.y + pp.z * off;
       const base = project(wx, 0, wz);
-      if (!base || base.cz < 42 || base.cz > 1250 || base.x < -180 || base.x > W + 180) continue;
+      if (!base || base.cz < 88 || base.cz > 1250 || base.x < -180 || base.x > W + 180) continue;
       const kind = hash(d * 1.13 + sideSign * 7.7);
+      let cat = kind < 0.68 ? "tree" : (kind < 0.84 ? "house" : "sign");
+      if (cat === "house" && nearCount("house", d, 520) >= 2) cat = "tree";
+      if (cat === "sign" && nearCount("sign", d, 640) >= 1) cat = "tree";
+      if (cat === "tree" && nearCount("tree", d, 260) >= 7) continue;
+      placedAt[cat].push(d);
       drawables.push({ depth: base.cz, draw: () => {
-        const s = base.scale;
-        if (kind < 0.62) { /* tree */
+        const s = Math.min(base.scale, 3.4);
+        if (cat === "tree") { /* tree */
           const th = 47 * s;
           ctx.fillStyle = "#7a4e2a";
           ctx.fillRect(base.x - 3.2 * s, base.y - th * 0.42, 6.4 * s, th * 0.42);
@@ -1332,7 +1342,7 @@ function draw3D(ts){
               ctx.fill();
             }
           }
-        } else if (kind < 0.84) { /* house */
+        } else if (cat === "house") { /* house */
           const hw = 44 * s, hh = 34 * s;
           ctx.fillStyle = night ? "#8a7a68" : "#fff3d6";
           ctx.fillRect(base.x - hw / 2, base.y - hh, hw, hh);
@@ -1553,7 +1563,7 @@ function syncButtons(){
 /* 描く範囲の余白: 線の端に立つゴール旗（ポール＋旗で端から約70px）と、
    線の真ん中に乗る乗り物（半幅約60px・上にはポール約110pxぶん）が
    画面端で見切れないよう、指の位置を内側の範囲に収めてから記録する */
-const DRAW_MX = 76, DRAW_MT = 110, DRAW_MB = 30;
+const DRAW_MX = 34, DRAW_MT = 62, DRAW_MB = 16;
 function evPos(ev){
   const r = cv.getBoundingClientRect();
   return {
