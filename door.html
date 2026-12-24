@@ -63,6 +63,7 @@ body{font-family:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Hiragin
 .bubble::after{content:"";position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);
  border:6px solid transparent;border-top:10px solid #5b8dd9;border-bottom:0}
 .bubble.old{opacity:.5}
+.bubble.fade{opacity:0;transform:scale(.55);transition:opacity .38s ease,transform .38s ease}
 .bubble.anger{width:68px;height:68px;margin:-34px 0 0 -34px;border-color:#e5534b;font-size:36px}
 .bubble.anger::after{border-top-color:#e5534b}
 .bubble.tremble{animation:pop .28s cubic-bezier(.2,1.6,.4,1),trembleB .09s linear .28s infinite}
@@ -750,7 +751,7 @@ function startRound(){
 }
 function headCenter(){
   const sr=stage.getBoundingClientRect(),dr=doorway.getBoundingClientRect();
-  return{x:dr.left-sr.left+dr.width/2,y:dr.top-sr.top+dr.height*0.30};
+  return{x:dr.left-sr.left+dr.width/2,y:dr.top-sr.top+dr.height*0.39};
 }
 function spawnBubble(text,cls,x,y){
   const b=document.createElement("div");
@@ -769,11 +770,12 @@ function openDoor(){
   BUBBLE_TIMES.forEach((t,i)=>{
     later(()=>{
       bubbleLog.push((performance.now()-openT0)/1000);
-      stage.querySelectorAll(".bubble:not(.anger)").forEach(e=>e.classList.add("old"));
-      const c=headCenter(),a=rng()*Math.PI*2,r=122+rng()*42;
-      const x=Math.max(36,Math.min(stage.clientWidth-36,c.x+Math.cos(a)*r));
-      const y=Math.max(70,Math.min(stage.clientHeight-60,c.y+Math.sin(a)*r*0.82));
-      spawnBubble("？","",x,y);
+      const c=headCenter(),a=rng()*Math.PI*2,r=124+rng()*40;
+      const x=Math.max(30,Math.min(stage.clientWidth-30,c.x+Math.cos(a)*r));
+      const y=Math.max(64,Math.min(stage.clientHeight-54,c.y+Math.sin(a)*r*0.85));
+      const b=spawnBubble("？","",x,y);
+      /* 顔にかぶらないよう、少し出たらフェードアウトして消える */
+      setTimeout(()=>{b.classList.add("fade");setTimeout(()=>b.remove(),420);},780);
       sndPop(i);
     },t*1000);
   });
@@ -919,7 +921,7 @@ function showResult(){
 }
 doorway.addEventListener("click",()=>{
   if(phase==="doorClosed")openDoor();
-  else if(phase==="waitNext"){ensureAudio();sndTap();startRound();}
+  else if(phase==="waitNext"){ensureAudio();sndTap();startRound();openDoor();}
 });
 const titleEl=document.getElementById("title-screen");
 titleEl.addEventListener("click",()=>{
@@ -939,7 +941,7 @@ window.DM={
     bubbleCount:stage.querySelectorAll(".bubble").length,
     doorOpen:doorway.classList.contains("open")}},
   startRound,openDoor,choose,
-  next(){if(phase==="waitNext"){startRound();return true}return false},
+  next(){if(phase==="waitNext"){startRound();openDoor();return true}return false},
   forceArchetype(id){forcedArch=id;startRound();return current.arch},
   skipToChoices(){clearTimers();doorway.classList.remove("open");showChoices();return phase},
   archetypes(){return ARCH.map(a=>a.id)},
