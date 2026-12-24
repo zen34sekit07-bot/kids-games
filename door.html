@@ -58,14 +58,11 @@ body{font-family:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Hiragin
 /* speech bubbles */
 .bubble{position:absolute;z-index:14;width:48px;height:48px;margin:-24px 0 0 -24px;transition:opacity .4s;border-radius:50%;
  background:#fff;border:3px solid #5b8dd9;color:#2f6fd0;font-size:27px;font-weight:900;
- display:flex;align-items:center;justify-content:center;pointer-events:none;
+ display:flex;align-items:center;justify-content:center;pointer-events:none;line-height:1;text-align:center;
  box-shadow:0 5px 12px rgba(40,70,130,.3);animation:pop .28s cubic-bezier(.2,1.6,.4,1)}
-.bubble::after{content:"";position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);
- border:6px solid transparent;border-top:10px solid #5b8dd9;border-bottom:0}
 .bubble.old{opacity:.5}
 .bubble.fade{opacity:0;transform:scale(.55);transition:opacity .38s ease,transform .38s ease}
 .bubble.anger{width:68px;height:68px;margin:-34px 0 0 -34px;border-color:#e5534b;font-size:36px}
-.bubble.anger::after{border-top-color:#e5534b}
 .bubble.tremble{animation:pop .28s cubic-bezier(.2,1.6,.4,1),trembleB .09s linear .28s infinite}
 @keyframes pop{0%{transform:scale(.2) rotate(-14deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
 @keyframes trembleB{0%{transform:translate(0,0) rotate(-3deg)}50%{transform:translate(2.5px,-2px) rotate(3deg)}
@@ -91,9 +88,12 @@ body{font-family:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Hiragin
 #wipe svg{width:100%;height:100%;display:block}
 #wipe.tremble{animation:trembleW .09s linear infinite}
 @keyframes trembleW{0%{transform:translate(0,0)}50%{transform:translate(2px,-1.5px)}100%{transform:translate(-2px,1px)}}
-#diff-mark{position:absolute;z-index:3;width:44px;height:44px;margin:-22px 0 0 -22px;border:5px solid #e5534b;
- border-radius:50%;display:none;box-shadow:0 0 0 3px rgba(255,255,255,.85);animation:markPulse .5s ease-in-out infinite alternate}
-@keyframes markPulse{from{transform:scale(.88)}to{transform:scale(1.12)}}
+#diff-mark{position:absolute;z-index:24;width:64px;height:64px;display:none;pointer-events:none;
+ filter:drop-shadow(0 3px 5px rgba(0,0,0,.35));animation:arrowNudge .45s ease-in-out infinite alternate}
+@keyframes arrowNudge{from{transform:translate(-2px,-62px)}to{transform:translate(-12px,-52px)}}
+#diff-label{position:absolute;left:14px;bottom:calc(174px + env(safe-area-inset-bottom,0px));z-index:24;display:none;
+ background:#fff;border:3.5px solid #e5534b;color:#c22e2e;border-radius:999px;padding:4px 16px;
+ font-size:19px;font-weight:900;letter-spacing:.03em;box-shadow:0 6px 14px rgba(0,0,0,.28);white-space:nowrap}
 /* result overlay */
 #result{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;
  pointer-events:none}
@@ -203,7 +203,11 @@ body{font-family:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Hiragin
     <div class="door" id="door-r"><div class="knob"></div></div>
   </div>
   <div id="choices"><div id="choices-grid"></div></div>
-  <div id="wipe"><div class="wipe-char" id="wipe-char"></div><div id="diff-mark"></div></div>
+  <div id="wipe"><div class="wipe-char" id="wipe-char"></div></div>
+  <div id="diff-mark"><svg viewBox="0 0 64 64"><path d="M57 7 L21 43" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+    <path d="M57 7 L21 43" stroke="#e5534b" stroke-width="8.5" stroke-linecap="round"/>
+    <path d="M7 59 L13 33 L37 47 Z" fill="#e5534b" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round"/></svg></div>
+  <div id="diff-label"></div>
   <div id="result"><div id="result-mark"></div><div id="result-text"></div></div>
   <div id="crack"><svg viewBox="0 0 400 700" preserveAspectRatio="none"><g stroke="#ffffff" stroke-width="3" fill="none" opacity=".92">
     <path d="M200 322 L120 210 L60 150 M120 210 L40 230 M200 322 L300 200 L370 130 M300 200 L390 240
@@ -421,10 +425,10 @@ function charSVG(p){
     s+=`<path d="M60,${earY} Q34,${earY+16} 40,${earY+58} Q58,${earY+72} 68,${earY+44}Z" fill="${skinD}" stroke="${ink}" stroke-width="2.6"/>
         <path d="M140,${earY} Q166,${earY+16} 160,${earY+58} Q142,${earY+72} 132,${earY+44}Z" fill="${skinD}" stroke="${ink}" stroke-width="2.6"/>`;
   }else if(kind==="rabbit"){
-    s+=`<ellipse cx="76" cy="${headTop-34}" rx="13" ry="44" fill="url(#${uid}sk)" stroke="${ink}" stroke-width="2.6" transform="rotate(-8 76 ${headTop-34})"/>
-        <ellipse cx="124" cy="${headTop-34}" rx="13" ry="44" fill="url(#${uid}sk)" stroke="${ink}" stroke-width="2.6" transform="rotate(8 124 ${headTop-34})"/>
-        <ellipse cx="76" cy="${headTop-32}" rx="6.4" ry="32" fill="#ffb3c8" transform="rotate(-8 76 ${headTop-32})"/>
-        <ellipse cx="124" cy="${headTop-32}" rx="6.4" ry="32" fill="#ffb3c8" transform="rotate(8 124 ${headTop-32})"/>`;
+    s+=`<ellipse cx="76" cy="${headTop-16}" rx="13" ry="31" fill="url(#${uid}sk)" stroke="${ink}" stroke-width="2.6" transform="rotate(-7 76 ${headTop-16})"/>
+        <ellipse cx="124" cy="${headTop-16}" rx="13" ry="31" fill="url(#${uid}sk)" stroke="${ink}" stroke-width="2.6" transform="rotate(7 124 ${headTop-16})"/>
+        <ellipse cx="76" cy="${headTop-14}" rx="6.4" ry="21" fill="#ffb3c8" transform="rotate(-7 76 ${headTop-14})"/>
+        <ellipse cx="124" cy="${headTop-14}" rx="6.4" ry="21" fill="#ffb3c8" transform="rotate(7 124 ${headTop-14})"/>`;
   }else if(kind==="bear"||kind==="panda"||kind==="koala"||kind==="pig"||kind==="tanuki"){
     const ec=kind==="panda"?"#333a42":skinD, er=kind==="koala"?19:15;
     s+=`<circle cx="64" cy="${earY}" r="${er}" fill="${ec}" stroke="${ink}" stroke-width="2.6"/>
@@ -549,16 +553,30 @@ function charSVG(p){
   s+=`<g class="mouth-smile"><path d="M82,${mouthY-7} Q100,${mouthY+19} 118,${mouthY-7} Q100,${mouthY+1} 82,${mouthY-7}Z"
     fill="#8a3b34" stroke="${ink}" stroke-width="2.4"/>
     <path d="M89,${mouthY+7} Q100,${mouthY+16} 111,${mouthY+7} Q100,${mouthY+11} 89,${mouthY+7}Z" fill="#ff8fa3"/></g>`;
-  /* beard */
+  /* beard: natural colors only, with strand lines so it reads as a beard */
   if(p.beard>0){
-    const bc=old?"#e8e8e8":hair;
-    if(p.beard===1)s+=`<path d="M76,${mouthY+2} Q100,${mouthY+34} 124,${mouthY+2} Q118,${mouthY+16} 100,${mouthY+17}
-      Q82,${mouthY+16} 76,${mouthY+2}Z" fill="${bc}" stroke="${ink}" stroke-width="2" opacity=".96"/>`;
-    else if(p.beard===2)s+=`<path d="M84,${mouthY-8} Q100,${mouthY-1} 116,${mouthY-8} Q112,${mouthY+3} 100,${mouthY+2}
-      Q88,${mouthY+3} 84,${mouthY-8}Z" fill="${bc}" stroke="${ink}" stroke-width="2"/>`;
-    else s+=`<path d="M70,${headCY+16} Q72,${mouthY+36} 100,${mouthY+40} Q128,${mouthY+36} 130,${headCY+16}
-      Q124,${mouthY+12} 112,${mouthY+8} L88,${mouthY+8} Q76,${mouthY+12} 70,${headCY+16}Z"
-      fill="${bc}" stroke="${ink}" stroke-width="2.2" opacity=".97"/>`;
+    const bc=old?"#e9e9e9":["#3a2a20","#6b4423","#a5673a","#d9b45c","#b5502f","#8a8f98","#d8d8d8","#6b4423"][p.hairColor];
+    const bd=shade(bc,0.72);
+    const strands=(xs,y0,y1)=>xs.map(x=>`<path d="M${x},${y0} Q${x+(x<100?-3:3)},${(y0+y1)/2} ${x+(x<100?-1:1)},${y1}" stroke="${bd}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".65"/>`).join("");
+    if(p.beard===1){ /* chin beard under the mouth */
+      s+=`<path d="M74,${mouthY-4} Q76,${mouthY+26} 100,${mouthY+32} Q124,${mouthY+26} 126,${mouthY-4}
+        Q114,${mouthY+12} 100,${mouthY+13} Q86,${mouthY+12} 74,${mouthY-4}Z"
+        fill="${bc}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+        ${strands([86,94,106,114],mouthY+14,mouthY+27)}`;
+    }else if(p.beard===2){ /* mustache: two wings under the nose */
+      s+=`<path d="M100,${mouthY-9} Q86,${mouthY-13} 72,${mouthY-6} Q64,${mouthY-2} 66,${mouthY+4}
+        Q80,${mouthY+7} 100,${mouthY+1} Q120,${mouthY+7} 134,${mouthY+4}
+        Q136,${mouthY-2} 128,${mouthY-6} Q114,${mouthY-13} 100,${mouthY-9}Z"
+        fill="${bc}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M84,${mouthY-6} Q76,${mouthY-3} 71,${mouthY+1} M116,${mouthY-6} Q124,${mouthY-3} 129,${mouthY+1}"
+        stroke="${bd}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>`;
+    }else{ /* full beard with mouth cut-out */
+      s+=`<path fill-rule="evenodd" d="M66,${headCY+8} Q64,${mouthY+30} 100,${mouthY+38} Q136,${mouthY+30} 134,${headCY+8}
+        Q128,${mouthY+2} 118,${mouthY-4} Q100,${mouthY+3} 82,${mouthY-4} Q72,${mouthY+2} 66,${headCY+8}Z
+        M82,${mouthY-3} Q100,${mouthY-9} 118,${mouthY-3} Q116,${mouthY+11} 100,${mouthY+12} Q84,${mouthY+11} 82,${mouthY-3}Z"
+        fill="${bc}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+        ${strands([78,88,112,122],mouthY+12,mouthY+30)}`;
+    }
   }
   /* hair / tuft / antenna */
   if(kind==="human"){
@@ -707,7 +725,8 @@ const stage=document.getElementById("stage"),hintEl=document.getElementById("hin
 const doorway=document.getElementById("doorway"),doorChar=document.getElementById("door-char");
 const choicesEl=document.getElementById("choices"),gridEl=document.getElementById("choices-grid");
 const wipeEl=document.getElementById("wipe"),wipeChar=document.getElementById("wipe-char");
-const diffMark=document.getElementById("diff-mark");
+const diffMark=document.getElementById("diff-mark"),diffLabel=document.getElementById("diff-label");
+const DIFF_LABEL={hairStyle:"かみがた",hairColor:"かみのいろ",eyes:"め",nose:"はな",mouth:"くち",brows:"まゆげ",beard:"ひげ",glasses:"めがね",hat:"ぼうし",outfitColor:"ふくのいろ",outfitPattern:"ふくのもよう",accessory:"かざり",shoes:"くつ",earring:"イヤリング"};
 const resultEl=document.getElementById("result"),resultMark=document.getElementById("result-mark"),
       resultText=document.getElementById("result-text");
 const roundLabel=document.getElementById("round-label");
@@ -742,7 +761,7 @@ function startRound(){
   doorChar.className="";doorChar.innerHTML=charSVG(params);
   choicesEl.classList.remove("show");gridEl.innerHTML="";
   wipeEl.classList.remove("show","tremble");wipeChar.innerHTML="";wipeChar.className="wipe-char";
-  diffMark.style.display="none";
+  diffMark.style.display="none";diffLabel.style.display="none";
   resultEl.classList.remove("show");doorway.classList.remove("tap-guide");
   crackEl.classList.remove("show");punchEl.classList.remove("show");
   stage.querySelectorAll(".bubble,.dust,.confetti").forEach(e=>e.remove());
@@ -773,7 +792,7 @@ function openDoor(){
       const c=headCenter(),a=rng()*Math.PI*2,r=124+rng()*40;
       const x=Math.max(30,Math.min(stage.clientWidth-30,c.x+Math.cos(a)*r));
       const y=Math.max(64,Math.min(stage.clientHeight-54,c.y+Math.sin(a)*r*0.85));
-      const b=spawnBubble("？","",x,y);
+      const b=spawnBubble("?","",x,y);
       /* 顔にかぶらないよう、少し出たらフェードアウトして消える */
       setTimeout(()=>{b.classList.add("fade");setTimeout(()=>b.remove(),420);},780);
       sndPop(i);
@@ -883,14 +902,16 @@ function showResult(){
     later(()=>waitNext("やったね！ ドアを タップして つぎへ！"),1000);
   }else{
     const coord=DIFF_COORD[c.diffCategory]||[100,100];
-    const wr2=wipeEl.getBoundingClientRect(),cr2=wipeChar.getBoundingClientRect();
-    diffMark.style.left=((cr2.left-wr2.left)+coord[0]/200*cr2.width)+"px";
-    diffMark.style.top=((cr2.top-wr2.top)+coord[1]/300*cr2.height)+"px";
+    const sr2=stage.getBoundingClientRect(),cr2=wipeChar.getBoundingClientRect();
+    diffMark.style.left=((cr2.left-sr2.left)+coord[0]/200*cr2.width)+"px";
+    diffMark.style.top=((cr2.top-sr2.top)+coord[1]/300*cr2.height)+"px";
     diffMark.style.display="block";
+    diffLabel.textContent=(DIFF_LABEL[c.diffCategory]||"ここ")+"が ちがうよ";
+    diffLabel.style.display="block";
     resultMark.innerHTML=`<svg class="mark" viewBox="0 0 200 200">
       <line x1="42" y1="42" x2="158" y2="158"/><line x1="158" y1="42" x2="42" y2="158"/></svg>`;
     resultText.textContent="ふせいかい";resultText.className="bad";
-    setHint("あれれ… ちがうところに ○がついたよ");
+    setHint("あれれ… ちがうよ");
     sndBad();
     later(()=>{
       resultEl.classList.remove("show");
@@ -952,7 +973,7 @@ window.DM={
   diffCategories(){return DIFF_CATS.slice()}
 };
 </script>
-<style>#wipe{left:66px;bottom:calc(14px + env(safe-area-inset-bottom,0px))}</style>
+<style>#wipe{left:66px;bottom:calc(14px + env(safe-area-inset-bottom,0px))}#diff-label{left:66px}</style>
 <!-- kids-games: ポータルへもどるボタン -->
 <a href="index.html" aria-label="ポータルへもどる" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px) + var(--inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
 </body>
