@@ -9,11 +9,11 @@
   html, body { height:100%; overscroll-behavior:none; overflow:hidden; }
   body {
     font-family:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Hiragino Sans","Noto Sans JP",sans-serif;
-    height:100vh; height:100dvh; overflow:hidden; user-select:none; -webkit-user-select:none;
+    height:100vh; height:100dvh; height:var(--app-h,100dvh); overflow:hidden; user-select:none; -webkit-user-select:none;
     background:linear-gradient(180deg,#8fd8ff 0%,#c8f0ff 42%,#eaffd8 72%,#b9e88f 100%);
     display:flex; flex-direction:column;
     padding-top:env(safe-area-inset-top,0px);
-    padding-bottom:env(safe-area-inset-bottom,0px);
+    padding-bottom:calc(env(safe-area-inset-bottom,0px) + var(--inset-bottom,0px));
   }
   /* ---------- header ---------- */
   #bar {
@@ -158,6 +158,41 @@
     .choice.bob, .title-chara, #start-btn { animation:none; }
   }
 </style>
+<script>
+/* viewport実測フィット: ナビゲーションバーに下部が隠れないようにする */
+(function(){
+  var root=document.documentElement,envTop=0,envBottom=0;
+  function probe(){
+    if(!document.body)return;
+    var el=document.createElement("div");
+    el.style.cssText="position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;";
+    document.body.appendChild(el);
+    try{
+      el.style.paddingTop="env(safe-area-inset-top, 0px)";
+      envTop=parseFloat(getComputedStyle(el).paddingTop)||0;
+      el.style.paddingTop="0px";
+      el.style.paddingBottom="env(safe-area-inset-bottom, 0px)";
+      envBottom=parseFloat(getComputedStyle(el).paddingBottom)||0;
+    }catch(e){}
+    if(el.parentNode)el.parentNode.removeChild(el);
+  }
+  function fit(){
+    var vv=window.visualViewport;
+    var h=vv?vv.height:window.innerHeight;
+    var top=vv?vv.offsetTop:0;
+    var bot=Math.max(0,window.innerHeight-h-top);
+    root.style.setProperty("--app-h",h+"px");
+    root.style.setProperty("--inset-top",Math.max(envTop,top)+"px");
+    root.style.setProperty("--inset-bottom",Math.max(envBottom,bot)+"px");
+  }
+  function all(){probe();fit();}
+  fit();
+  addEventListener("resize",all);
+  addEventListener("orientationchange",function(){all();setTimeout(all,80);setTimeout(all,320);});
+  if(window.visualViewport){visualViewport.addEventListener("resize",fit);visualViewport.addEventListener("scroll",fit);}
+  if(document.readyState==="loading")addEventListener("DOMContentLoaded",all);else all();
+})();
+</script>
 </head>
 <body>
   <div id="bar">
@@ -596,6 +631,6 @@ window.SQ = {
 </script>
 <style>#choices{padding-bottom:66px}</style>
 <!-- kids-games: ポータルへもどるボタン -->
-<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
+<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px) + var(--inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
 </body>
 </html>

@@ -8,13 +8,13 @@
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overscroll-behavior:none}
 body{font-family:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Hiragino Sans","Noto Sans JP",sans-serif;
- display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none;
+ display:flex;flex-direction:column;height:100vh;height:100dvh;height:var(--app-h,100dvh);overflow:hidden;user-select:none;-webkit-user-select:none;
  background:linear-gradient(180deg,#ffe9c9,#ffd9a8)}
 #bar{display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px));
  background:linear-gradient(180deg,#fff8e6,#ffedb8);border-bottom:3px solid #f0c94e;z-index:30}
 #bar .ttl{font-size:19px;font-weight:900;color:#7a4a21;letter-spacing:.03em}
 #round-label{margin-left:auto;font-size:15px;font-weight:900;color:#fff;background:#e08a3c;border-radius:999px;padding:4px 14px}
-#stage{position:relative;flex:1;overflow:hidden;
+#stage{position:relative;flex:1;overflow:hidden;margin-bottom:var(--inset-bottom,0px);
  background:linear-gradient(180deg,#a8dcf5 0%,#cdeffb 34%,#f7e3b8 34.2%,#f3d49b 72%,#d9a869 72.2%,#c08d4e 100%)}
 #stage.shake{animation:shake .45s ease-in-out}
 @keyframes shake{0%,100%{transform:translate(0,0)}18%{transform:translate(-9px,4px) rotate(-.6deg)}
@@ -83,7 +83,7 @@ body{font-family:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Hiragin
 .choice svg{width:100%;height:min(30vh,240px);display:block}
 /* wipe */
 #wipe{position:absolute;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:18;
- width:132px;height:132px;border-radius:50%;border:5px solid #fff;overflow:hidden;display:none;
+ width:150px;height:150px;border-radius:50%;border:5px solid #fff;overflow:hidden;display:none;
  background:radial-gradient(circle at 50% 32%,#fff3cf,#f0cd8d);box-shadow:0 10px 24px rgba(90,50,10,.45)}
 #wipe.show{display:block}
 #wipe .wipe-char{position:absolute;left:50%;top:2%;transform:translateX(-50%);height:96%;aspect-ratio:200/300}
@@ -108,13 +108,17 @@ body{font-family:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Hiragin
  background:rgba(255,255,255,.92);border:4px solid currentColor;border-radius:999px;padding:2px 34px;
  box-shadow:0 8px 20px rgba(0,0,0,.3);animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
 #result-text.good{color:#e5534b}#result-text.bad{color:#2f6fd0}
-#next-btn{position:absolute;right:16px;bottom:calc(22px + env(safe-area-inset-bottom,0px));
- z-index:22;display:none;font:inherit;font-size:25px;font-weight:900;color:#fff;letter-spacing:.05em;
- background:linear-gradient(180deg,#5ad06a,#2fb84d);border:3px solid #fff;border-radius:999px;
- padding:12px 52px;cursor:pointer;box-shadow:0 5px 0 #1e8c38,0 10px 20px rgba(20,80,40,.4);
- text-shadow:0 2px 0 rgba(0,0,0,.18);animation:btnPulse 1.2s ease-in-out infinite}
-#next-btn.show{display:block}
-@keyframes btnPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.tap-guide{animation:tapGuide 1s ease-in-out infinite;cursor:pointer}
+@keyframes tapGuide{0%,100%{filter:drop-shadow(0 0 0 rgba(255,180,0,0))}50%{filter:drop-shadow(0 0 18px rgba(255,180,0,.95))}}
+#punch{position:absolute;left:50%;top:46%;z-index:26;font-size:150px;line-height:1;pointer-events:none;
+ transform:translate(-50%,-50%) scale(.2) rotate(-12deg);opacity:0}
+#punch.show{animation:punchIn .5s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes punchIn{0%{transform:translate(-50%,-50%) scale(.2) rotate(-12deg);opacity:0}
+ 45%{transform:translate(-50%,-50%) scale(1.25) rotate(4deg);opacity:1}
+ 100%{transform:translate(-50%,-50%) scale(1.05) rotate(0);opacity:1}}
+#crack{position:absolute;inset:0;z-index:25;pointer-events:none;opacity:0}
+#crack.show{opacity:1}
+#crack svg{width:100%;height:100%;display:block}
 .confetti{position:absolute;z-index:21;pointer-events:none;animation:confFall linear forwards}
 @keyframes confFall{to{transform:translate(var(--dx),105vh) rotate(720deg);opacity:.85}}
 /* character states (SVG parts) */
@@ -149,8 +153,43 @@ body{font-family:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Hiragin
 @keyframes hintPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 .title-credit{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;
  font-size:13px;font-weight:700;color:#6b3f16;text-shadow:0 1px 0 rgba(255,255,255,.8)}
-@media (prefers-reduced-motion:reduce){#title-door,#title-hint,#next-btn{animation:none}}
+@media (prefers-reduced-motion:reduce){#title-door,#title-hint{animation:none}}
 </style>
+<script>
+/* viewport実測フィット: ナビゲーションバーに下部が隠れないようにする */
+(function(){
+  var root=document.documentElement,envTop=0,envBottom=0;
+  function probe(){
+    if(!document.body)return;
+    var el=document.createElement("div");
+    el.style.cssText="position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;";
+    document.body.appendChild(el);
+    try{
+      el.style.paddingTop="env(safe-area-inset-top, 0px)";
+      envTop=parseFloat(getComputedStyle(el).paddingTop)||0;
+      el.style.paddingTop="0px";
+      el.style.paddingBottom="env(safe-area-inset-bottom, 0px)";
+      envBottom=parseFloat(getComputedStyle(el).paddingBottom)||0;
+    }catch(e){}
+    if(el.parentNode)el.parentNode.removeChild(el);
+  }
+  function fit(){
+    var vv=window.visualViewport;
+    var h=vv?vv.height:window.innerHeight;
+    var top=vv?vv.offsetTop:0;
+    var bot=Math.max(0,window.innerHeight-h-top);
+    root.style.setProperty("--app-h",h+"px");
+    root.style.setProperty("--inset-top",Math.max(envTop,top)+"px");
+    root.style.setProperty("--inset-bottom",Math.max(envBottom,bot)+"px");
+  }
+  function all(){probe();fit();}
+  fit();
+  addEventListener("resize",all);
+  addEventListener("orientationchange",function(){all();setTimeout(all,80);setTimeout(all,320);});
+  if(window.visualViewport){visualViewport.addEventListener("resize",fit);visualViewport.addEventListener("scroll",fit);}
+  if(document.readyState==="loading")addEventListener("DOMContentLoaded",all);else all();
+})();
+</script>
 </head>
 <body>
 <div id="bar"><div class="ttl">🚪 ドアのむこうは だれ？</div><div id="round-label">1かいめ</div></div>
@@ -165,7 +204,14 @@ body{font-family:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Hiragin
   <div id="choices"><div id="choices-grid"></div></div>
   <div id="wipe"><div class="wipe-char" id="wipe-char"></div><div id="diff-mark"></div></div>
   <div id="result"><div id="result-mark"></div><div id="result-text"></div></div>
-  <button id="next-btn">つぎへ ▶</button>
+  <div id="crack"><svg viewBox="0 0 400 700" preserveAspectRatio="none"><g stroke="#ffffff" stroke-width="3" fill="none" opacity=".92">
+    <path d="M200 322 L120 210 L60 150 M120 210 L40 230 M200 322 L300 200 L370 130 M300 200 L390 240
+             M200 322 L90 420 L20 520 M90 420 L150 520 M200 322 L320 430 L395 540 M320 430 L260 560
+             M200 322 L205 140 M200 322 L195 560 M200 322 L30 330 M200 322 L385 315"/>
+    <path d="M150 260 L250 255 L285 330 L240 400 L155 395 L118 325 Z" stroke-width="2.2" opacity=".7"/>
+    <path d="M95 190 L305 180 L345 330 L290 480 L110 475 L55 330 Z" stroke-width="1.8" opacity=".45"/>
+  </g></svg></div>
+  <div id="punch">👊</div>
 </div>
 <div id="title-screen" role="dialog" aria-label="タイトル">
   <h1 id="game-title">ドアのむこうは<span class="sub">だれ？</span></h1>
@@ -638,6 +684,22 @@ const sndSlam=()=>{noiseHit(0.35,420,0.85);tone(95,42,0.42,"sine",0.7);noiseHit(
 const sndGood=()=>{[523,659,784,1047].forEach((f,i)=>tone(f,f,0.34,"triangle",0.26,i*0.11))};
 const sndBad=()=>{tone(330,311,0.34,"square",0.13);tone(311,262,0.5,"square",0.13,0.3)};
 const sndTap=()=>tone(700,900,0.1,"sine",0.16);
+const sndPunch=()=>{noiseHit(0.28,900,0.9);tone(120,38,0.4,"sine",0.85);noiseHit(0.18,3200,0.35,0.03)};
+function speakChigau(){
+  try{
+    if(!("speechSynthesis" in window))return;
+    const u=new SpeechSynthesisUtterance("ちがーう！");
+    u.lang="ja-JP";u.rate=0.92;u.pitch=0.55;u.volume=1;
+    const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.indexOf("ja")===0);
+    if(v)u.voice=v;
+    speechSynthesis.cancel();speechSynthesis.speak(u);
+  }catch(e){}
+}
+function waitNext(hint){
+  phase="waitNext";
+  doorway.classList.add("tap-guide");
+  setHint(hint||"ドアを タップして つぎへ！");
+}
 
 /* ================= game state ================= */
 const stage=document.getElementById("stage"),hintEl=document.getElementById("hint");
@@ -647,7 +709,8 @@ const wipeEl=document.getElementById("wipe"),wipeChar=document.getElementById("w
 const diffMark=document.getElementById("diff-mark");
 const resultEl=document.getElementById("result"),resultMark=document.getElementById("result-mark"),
       resultText=document.getElementById("result-text");
-const nextBtn=document.getElementById("next-btn"),roundLabel=document.getElementById("round-label");
+const roundLabel=document.getElementById("round-label");
+const crackEl=document.getElementById("crack"),punchEl=document.getElementById("punch");
 const BUBBLE_TIMES=[1.0,2.0,2.5,3.0,3.3,3.6,3.8],ANGER_T=4.0,SLAM_T=5.5;
 let phase="title",round=0,history=[],forcedArch=null;
 let current=null,choices=[],timers=[];
@@ -679,7 +742,8 @@ function startRound(){
   choicesEl.classList.remove("show");gridEl.innerHTML="";
   wipeEl.classList.remove("show","tremble");wipeChar.innerHTML="";wipeChar.className="wipe-char";
   diffMark.style.display="none";
-  resultEl.classList.remove("show");nextBtn.classList.remove("show");
+  resultEl.classList.remove("show");doorway.classList.remove("tap-guide");
+  crackEl.classList.remove("show");punchEl.classList.remove("show");
   stage.querySelectorAll(".bubble,.dust,.confetti").forEach(e=>e.remove());
   phase="doorClosed";
   setHint("ドアを タップしてね");
@@ -814,7 +878,7 @@ function showResult(){
     resultText.textContent="せいかい！";resultText.className="good";
     setHint("やったね！");
     sndGood();confettiBurst();
-    later(()=>nextBtn.classList.add("show"),650);
+    later(()=>waitNext("やったね！ ドアを タップして つぎへ！"),1000);
   }else{
     const coord=DIFF_COORD[c.diffCategory]||[100,100];
     const wr2=wipeEl.getBoundingClientRect(),cr2=wipeChar.getBoundingClientRect();
@@ -840,13 +904,27 @@ function showResult(){
         sndSlam();
         stage.classList.remove("shake");void stage.offsetWidth;stage.classList.add("shake");
         phase="resultClosed";
-        later(()=>nextBtn.classList.add("show"),500);
+        later(()=>{
+          /* 怒って画面をパンチ → ひび割れ0.5秒 +「ちがーう」 */
+          punchEl.classList.remove("show");void punchEl.offsetWidth;punchEl.classList.add("show");
+          crackEl.classList.add("show");
+          sndPunch();speakChigau();
+          stage.classList.remove("shake");void stage.offsetWidth;stage.classList.add("shake");
+          setHint("ちがーう！");
+          later(()=>{
+            crackEl.classList.remove("show");
+            punchEl.classList.remove("show");
+            waitNext("ドアを タップして つぎへ！");
+          },620);
+        },520);
       },950);
     },2100);
   }
 }
-nextBtn.addEventListener("click",()=>{ensureAudio();sndTap();startRound()});
-doorway.addEventListener("click",()=>{if(phase==="doorClosed")openDoor()});
+doorway.addEventListener("click",()=>{
+  if(phase==="doorClosed")openDoor();
+  else if(phase==="waitNext"){ensureAudio();sndTap();startRound();}
+});
 const titleEl=document.getElementById("title-screen");
 titleEl.addEventListener("click",()=>{
   ensureAudio();sndTap();
@@ -865,7 +943,7 @@ window.DM={
     bubbleCount:stage.querySelectorAll(".bubble").length,
     doorOpen:doorway.classList.contains("open")}},
   startRound,openDoor,choose,
-  next(){if(nextBtn.classList.contains("show")){startRound();return true}return false},
+  next(){if(phase==="waitNext"){startRound();return true}return false},
   forceArchetype(id){forcedArch=id;startRound();return current.arch},
   skipToChoices(){clearTimers();doorway.classList.remove("open");showChoices();return phase},
   archetypes(){return ARCH.map(a=>a.id)},
@@ -876,8 +954,8 @@ window.DM={
   diffCategories(){return DIFF_CATS.slice()}
 };
 </script>
-<style>#wipe{bottom:calc(68px + env(safe-area-inset-bottom,0px))}</style>
+<style>#wipe{left:66px;bottom:calc(14px + env(safe-area-inset-bottom,0px))}</style>
 <!-- kids-games: ポータルへもどるボタン -->
-<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
+<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px) + var(--inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
 </body>
 </html>
