@@ -897,26 +897,22 @@ function showResult(){
       sndAnger();
       setHint("おこっちゃった！");
       later(()=>{
-        doorway.classList.add("slam");
-        doorway.classList.remove("open");
+        /* ドアは開けたまま怒って画面をパンチ → ひび割れ0.5秒 +「ちがーう」
+           パンチとひび割れが消えたら、開いたドアとワイプを見比べて確認できる */
         doorChar.classList.remove("tremble");
         wipeEl.classList.remove("tremble");
-        sndSlam();
-        stage.classList.remove("shake");void stage.offsetWidth;stage.classList.add("shake");
         phase="resultClosed";
+        punchEl.classList.remove("show");void punchEl.offsetWidth;punchEl.classList.add("show");
+        crackEl.classList.add("show");
+        sndPunch();speakChigau();
+        stage.classList.remove("shake");void stage.offsetWidth;stage.classList.add("shake");
+        setHint("ちがーう！");
         later(()=>{
-          /* 怒って画面をパンチ → ひび割れ0.5秒 +「ちがーう」 */
-          punchEl.classList.remove("show");void punchEl.offsetWidth;punchEl.classList.add("show");
-          crackEl.classList.add("show");
-          sndPunch();speakChigau();
-          stage.classList.remove("shake");void stage.offsetWidth;stage.classList.add("shake");
-          setHint("ちがーう！");
-          later(()=>{
-            crackEl.classList.remove("show");
-            punchEl.classList.remove("show");
-            waitNext("ドアを タップして つぎへ！");
-          },620);
-        },520);
+          crackEl.classList.remove("show");
+          punchEl.classList.remove("show");
+          doorChar.classList.remove("angry");
+          waitNext("みくらべてね。ドアを タップ！");
+        },620);
       },950);
     },2100);
   }
