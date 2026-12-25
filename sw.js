@@ -1,5 +1,5 @@
 // こどもゲーム Service Worker (cache-first)
-const CACHE_NAME = 'kids-games-v20';
+const CACHE_NAME = 'kids-games-v21';
 const PRECACHE = [
   './',
   './index.html',
@@ -33,14 +33,26 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((res) => {
+  const isPage = event.request.mode === 'navigate' || /\.html($|\?)/.test(event.request.url);
+  if (isPage) {
+    /* ページは常に最新を取りに行く（更新がすぐ届く）。オフライン時だけキャッシュ */
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' }).then((res) => {
         const copy = res.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         return res;
-      });
+      }).catch(() => caches.match(event.request, { ignoreSearch: true }))
+    );
+    return;
+  }
+  event.respondWith(
+    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+      const network = fetch(event.request).then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        return res;
+      }).catch(() => cached);
+      return cached || network;
     })
   );
 });
