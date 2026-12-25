@@ -2282,6 +2282,24 @@
         }
 
         /* ===== 増殖モード: 満腹判定とおじさんの大げさリアクション ===== */
+        /* おじさんの声（音声合成・低めのおじさん声） */
+        let ojisanLastSpeech = [];
+        function speakOjisan(lines, pitch = 0.55, rate = 0.95) {
+            ojisanLastSpeech = lines.slice();
+            if (sfx.muted || !('speechSynthesis' in window)) return;
+            try {
+                speechSynthesis.cancel();
+                const voices = speechSynthesis.getVoices().filter(v => v.lang && v.lang.startsWith('ja'));
+                const voice = voices.find(v => /ichiro|otoya|male|男/i.test(v.name)) || voices[0];
+                lines.forEach(text => {
+                    const u = new SpeechSynthesisUtterance(text);
+                    u.lang = 'ja-JP'; u.pitch = pitch; u.rate = rate; u.volume = 1;
+                    if (voice) u.voice = voice;
+                    speechSynthesis.speak(u);
+                });
+            } catch (e) { /* 声が出なくてもゲームは続く */ }
+        }
+
         function judgeDrop() {
             if (!dropConfig || dropMonster.state !== 'play') return;
             if (eatenCount < dropConfig.fullMin) startDropJudgment('angry');
@@ -2341,6 +2359,10 @@
             const t = oj.timer;
 
             if (oj.state === 'clear') {
+                if (t >= 0.3 && !oj.flags.speech) {
+                    oj.flags.speech = true;
+                    speakOjisan(['ごちそうさま！', 'おなかいっぱい！'], 0.6, 0.95);
+                }
                 if (oj.burpBig && t >= 0.7 && !oj.flags.burp) {
                     oj.flags.burp = true;
                     oj.burpTimer = 0.8;
@@ -2358,11 +2380,12 @@
                         });
                     }
                 }
-                if (t >= 1.9) completeDropStage(true);
+                if (t >= 2.6) completeDropStage(true);
             } else if (oj.state === 'angry') {
                 if (t >= 0.2 && !oj.flags.shout) {
                     oj.flags.shout = true;
                     sfx.playAngryShout();
+                    speakOjisan(['たりなーい！', 'すくなーい！'], 0.45, 1.0);
                 }
                 if (t > 0.3 && t < 1.15 && Math.random() < 0.5) {
                     gagPuffs.push({
@@ -2384,8 +2407,12 @@
                     spawnParticles(VW / 2, 380, '#e0f2fe', 30, 260);
                     spawnParticles(VW / 2, 380, '#ffffff', 18, 180);
                 }
-                if (t >= 2.35) completeDropStage(false);
+                if (t >= 2.6) completeDropStage(false);
             } else if (oj.state === 'vomit') {
+                if (t >= 0.35 && !oj.flags.speech) {
+                    oj.flags.speech = true;
+                    speakOjisan(['おえーーー！', 'たべすぎた…'], 0.5, 0.9);
+                }
                 if (t >= 0.55 && !oj.flags.vomit) {
                     oj.flags.vomit = true;
                     sfx.playVomit();
@@ -2415,7 +2442,7 @@
                         });
                     }
                 }
-                if (t >= 2.45) completeDropStage(false);
+                if (t >= 2.9) completeDropStage(false);
             }
         }
 
@@ -4512,6 +4539,7 @@
             stock: () => stockBalls,
             balls: () => balls.length,
             ojisan: () => dropMonster.state,
+            lastSpeech: () => ojisanLastSpeech.slice(),
             range: () => dropConfig ? [dropConfig.fullMin, dropConfig.fullMax] : null,
             setEaten: n => { eatenCount = n; },
             judge: () => judgeDrop(),
