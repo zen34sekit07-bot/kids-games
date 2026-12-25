@@ -2284,6 +2284,7 @@
         /* ===== 増殖モード: 満腹判定とおじさんの大げさリアクション ===== */
         /* おじさんの声（音声合成・低めのおじさん声） */
         let ojisanLastSpeech = [];
+        const pickLine = lines => lines[Math.floor(Math.random() * lines.length)];
         function speakOjisan(lines, pitch = 0.55, rate = 0.95) {
             ojisanLastSpeech = lines.slice();
             if (sfx.muted || !('speechSynthesis' in window)) return;
@@ -2310,6 +2311,9 @@
         function startDropJudgment(result) {
             if (dropMonster.state !== 'play') return;
             dropMonster.state = result;
+            dropMonster.speechLine = result === 'clear' ? pickLine(['ごちそうさま！', 'おなかいっぱい！'])
+                : result === 'angry' ? pickLine(['たりなーい！', 'すくなーい！'])
+                : pickLine(['おえーーー！', 'たべすぎた！']);
             dropMonster.timer = 0;
             dropMonster.flags = {};
             dropMonster.splats = [];
@@ -2361,7 +2365,7 @@
             if (oj.state === 'clear') {
                 if (t >= 0.3 && !oj.flags.speech) {
                     oj.flags.speech = true;
-                    speakOjisan(['ごちそうさま！', 'おなかいっぱい！'], 0.6, 0.95);
+                    speakOjisan([oj.speechLine], 0.35, 0.88);
                 }
                 if (oj.burpBig && t >= 0.7 && !oj.flags.burp) {
                     oj.flags.burp = true;
@@ -2385,7 +2389,7 @@
                 if (t >= 0.2 && !oj.flags.shout) {
                     oj.flags.shout = true;
                     sfx.playAngryShout();
-                    speakOjisan(['たりなーい！', 'すくなーい！'], 0.45, 1.0);
+                    speakOjisan([oj.speechLine], 0.3, 0.92);
                 }
                 if (t > 0.3 && t < 1.15 && Math.random() < 0.5) {
                     gagPuffs.push({
@@ -2411,7 +2415,7 @@
             } else if (oj.state === 'vomit') {
                 if (t >= 0.35 && !oj.flags.speech) {
                     oj.flags.speech = true;
-                    speakOjisan(['おえーーー！', 'たべすぎた…'], 0.5, 0.9);
+                    speakOjisan([oj.speechLine], 0.32, 0.82);
                 }
                 if (t >= 0.55 && !oj.flags.vomit) {
                     oj.flags.vomit = true;
@@ -4367,13 +4371,13 @@
                 if (oj.flags.burp && oj.timer < 1.75) {
                     drawBigText('ゲップ！', VW / 2, 452, 54, '#65a30d', -0.1);
                 } else {
-                    drawBigText('まんぷく！', VW / 2, 452, 50, '#f59e0b', -0.05);
+                    drawBigText(oj.speechLine || 'まんぷく！', VW / 2, 452, 46, '#f59e0b', -0.05);
                 }
             } else if (oj.state === 'angry' && oj.timer < 1.15) {
-                drawBigText('たりなーい！！', VW / 2, 300, 45, '#ef4444', -0.06);
+                drawBigText(oj.speechLine || 'たりなーい！', VW / 2, 300, 48, '#ef4444', -0.06);
             } else if (oj.state === 'vomit' && oj.timer >= 0.55 && oj.timer < 2.1) {
                 const pop = 1 + Math.max(0, 0.35 - (oj.timer - 0.55)) * 0.9;
-                drawBigText('オエーーー！', VW / 2, 292, 56 * pop, '#65a30d', 0.05);
+                drawBigText(oj.speechLine || 'おえーーー！', VW / 2, 292, 52 * pop, '#65a30d', 0.05);
             }
         }
 

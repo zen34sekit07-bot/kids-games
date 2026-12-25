@@ -704,16 +704,24 @@ const sndGood=()=>{[523,659,784,1047].forEach((f,i)=>tone(f,f,0.34,"triangle",0.
 const sndBad=()=>{tone(330,311,0.34,"square",0.13);tone(311,262,0.5,"square",0.13,0.3)};
 const sndTap=()=>tone(700,900,0.1,"sine",0.16);
 const sndPunch=()=>{noiseHit(0.28,900,0.9);tone(120,38,0.4,"sine",0.85);noiseHit(0.18,3200,0.35,0.03)};
-function speakChigau(){
+let lastSpeech=[];
+function speakLines(lines,pitch,rate,female){
+  lastSpeech=lines.slice();
   try{
     if(!("speechSynthesis" in window))return;
-    const u=new SpeechSynthesisUtterance("ちがーう！");
-    u.lang="ja-JP";u.rate=0.92;u.pitch=0.55;u.volume=1;
-    const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.indexOf("ja")===0);
-    if(v)u.voice=v;
-    speechSynthesis.cancel();speechSynthesis.speak(u);
+    speechSynthesis.cancel();
+    const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.indexOf("ja")===0);
+    const v=(female?vs.find(v=>/kyoko|haruka|sayaka|nanami|female|女/i.test(v.name)):null)||vs[0];
+    lines.forEach(text=>{
+      const u=new SpeechSynthesisUtterance(text);
+      u.lang="ja-JP";u.pitch=pitch;u.rate=rate;u.volume=1;
+      if(v)u.voice=v;
+      speechSynthesis.speak(u);
+    });
   }catch(e){}
 }
+const speakGuide=(...lines)=>speakLines(lines,1.15,1.0,true);   /* 女性の案内声 */
+const speakChigau=()=>speakLines(["ちがーう！"],0.22,0.78,false); /* キャラの変な怒り声 */
 function waitNext(hint){
   phase="waitNext";
   doorway.classList.add("tap-guide");
@@ -786,6 +794,7 @@ function openDoor(){
   doorway.classList.add("open");
   sndCreak();
   setHint("だれかな…？ よーく みてね");
+  speakGuide("だれかな？ よーく みてね");
   BUBBLE_TIMES.forEach((t,i)=>{
     later(()=>{
       bubbleLog.push((performance.now()-openT0)/1000);
@@ -845,6 +854,7 @@ function showChoices(){
   });
   choicesEl.classList.add("show");
   setHint("ドアのむこうに いたのは だれ？");
+  speakGuide("ドアのむこうに いたのは だれ？");
 }
 function choose(i){
   if(phase!=="choices")return false;
@@ -898,7 +908,7 @@ function showResult(){
     resultMark.innerHTML=`<svg class="mark" viewBox="0 0 200 200"><circle cx="100" cy="100" r="86"/></svg>`;
     resultText.textContent="せいかい！";resultText.className="good";
     setHint("やったね！");
-    sndGood();confettiBurst();
+    sndGood();confettiBurst();speakGuide("せいかい！ やったね！");
     later(()=>waitNext("やったね！ ドアを タップして つぎへ！"),1000);
   }else{
     const coord=DIFF_COORD[c.diffCategory]||[100,100];
@@ -912,7 +922,7 @@ function showResult(){
       <line x1="42" y1="42" x2="158" y2="158"/><line x1="158" y1="42" x2="42" y2="158"/></svg>`;
     resultText.textContent="ふせいかい";resultText.className="bad";
     setHint("あれれ… ちがうよ");
-    sndBad();
+    sndBad();speakGuide("ふせいかい…");
     later(()=>{
       resultEl.classList.remove("show");
       doorChar.classList.add("angry","tremble");
@@ -947,6 +957,7 @@ doorway.addEventListener("click",()=>{
 const titleEl=document.getElementById("title-screen");
 titleEl.addEventListener("click",()=>{
   ensureAudio();sndTap();
+  speakGuide("ドアのむこうは だれ？","ドアを タップしてね");
   titleEl.classList.add("hide");
   setTimeout(()=>titleEl.style.display="none",500);
   if(phase==="title")startRound();
@@ -959,7 +970,7 @@ window.DM={
     bubbleLog:bubbleLog.slice(),angerAt,slamAt,
     elapsed:openT0?(performance.now()-openT0)/1000:null,
     history:history.slice(),chosenIdx,
-    bubbleCount:stage.querySelectorAll(".bubble").length,
+    bubbleCount:stage.querySelectorAll(".bubble").length,lastSpeech:lastSpeech.slice(),
     doorOpen:doorway.classList.contains("open")}},
   startRound,openDoor,choose,
   next(){if(phase==="waitNext"){startRound();openDoor();return true}return false},
