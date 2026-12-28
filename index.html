@@ -36,7 +36,7 @@
     margin: 0 0 10px;
     flex: none;
   }
-  .games { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 1fr); gap: 10px; max-width: 560px; margin: 0 auto; width: 100%; flex: 1; min-height: 0; }
+  .games { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: repeat(3, 1fr); gap: 9px; max-width: 560px; margin: 0 auto; width: 100%; flex: 1; min-height: 0; }
   .game-btn {
     display: flex; flex-direction: column;
     flex: 1 1 0; min-height: 0;
@@ -55,11 +55,11 @@
     background: var(--c);
     color: #ffffff;
     text-align: center;
-    font-size: clamp(14px, 4.3vw, 20px);
+    font-size: clamp(9px, 2.9vw, 15px);
     white-space: nowrap;
     font-weight: 900;
-    letter-spacing: 0.05em;
-    padding: 4px 4px 6px;
+    letter-spacing: 0;
+    padding: 4px 2px 6px;
     flex: none;
     text-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
   }
@@ -159,6 +159,10 @@
     <a class="game-btn" href="door.html" style="--c:#8a5a2e">
       <span class="shot"><svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="150" fill="#f7e3b8"/><rect x="52" y="12" width="96" height="138" rx="8" fill="#8a5a2e"/><rect x="60" y="20" width="36" height="130" fill="#c07f42"/><rect x="104" y="20" width="36" height="130" fill="#b97a45"/><rect x="97" y="20" width="6" height="130" fill="#3a2c22"/><circle cx="90" cy="86" r="6" fill="#f5c542"/><circle cx="110" cy="86" r="6" fill="#f5c542"/><circle cx="158" cy="38" r="24" fill="#ffffff" stroke="#5b8dd9" stroke-width="4"/><text x="158" y="50" font-size="34" font-weight="900" text-anchor="middle" fill="#2f6fd0">?</text></svg></span>
       <span class="band">ドアのむこうはだれ？</span>
+    </a>
+    <a class="game-btn" href="math.html" style="--c:#f26522">
+      <span class="shot"><svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="150" fill="#fff3d6"/><text x="48" y="62" font-size="40">🍎</text><text x="92" y="58" font-size="30" font-weight="900" fill="#f26522">+</text><text x="118" y="62" font-size="40">🍎</text><text x="58" y="122" font-size="36" font-weight="900" fill="#4db2f0">1</text><text x="94" y="122" font-size="36" font-weight="900" fill="#e91e8c">2</text><text x="130" y="122" font-size="36" font-weight="900" fill="#43a047">3</text></svg></span>
+      <span class="band">たしざん・ひきざん</span>
     </a>
   </div>
   <p class="foot">こどもゲーム　製作:Studio KSMRS</p>
