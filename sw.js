@@ -1,5 +1,5 @@
 // こどもゲーム Service Worker (cache-first)
-const CACHE_NAME = 'kids-games-v24';
+const CACHE_NAME = 'kids-games-v25';
 const PRECACHE = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const PRECACHE = [
   './math.html',
   './kana.html',
   './dino.html',
+  './pet.html',
   './manifest.json',
   './icon.svg'
 ];
