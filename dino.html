@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>恐竜ゲーム カラー版（オフライン）</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; background:#aee7ff; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #wrap { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:12px; }
+  canvas { width:min(96vw, 900px); aspect-ratio:3/1; display:block; background:#aee7ff; border-radius:12px; }
+  #hint { margin-top:10px; font-family:sans-serif; font-size:14px; color:#888; text-align:center; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div style="position:relative; width:min(96vw, 900px);">
+  <canvas id="game" width="900" height="300" style="width:100%;"></canvas>
+  <button id="muteBtn" aria-label="音のオン・オフ" style="position:absolute; top:6px; left:6px; width:30px; height:30px; border:none; border-radius:50%; background:rgba(255,255,255,0.45); color:#335; font-size:15px; line-height:1; cursor:pointer; opacity:0.8;">&#9835;</button>
+</div>
+  <div id="scorePanel" style="margin-top:12px; width:min(96vw,900px); max-height:42vh; overflow:hidden; background:rgba(255,255,255,0.55); border-radius:12px; padding:10px 14px; font-family:sans-serif; color:#335; text-align:center;">
+  <div style="font-size:13px; font-weight:bold;">歴代ハイスコア</div>
+  <div id="bestScore" style="font-size:26px; font-weight:bold; line-height:1.2;">0</div>
+  <div style="font-size:12px; margin-top:6px; opacity:0.75;">スコアランキング</div>
+  <div id="scoreHistory" style="margin-top:4px; font-size:15px;"></div>
+</div>
+<div id="hint">タップ：ジャンプ　下スワイプ：しゃがみ　スペース／下キーも可<br>製作:Studio KSMRS</div>
+</div>
+<script>
+(function(){
+"use strict";
+var cv = document.getElementById('game');
+var ctx = cv.getContext('2d');
+var W = 900, H = 300, GROUND_Y = 250;
+var GRAY = '#535353';
+var PALETTE = { '#':'#535353', 'G':'#35a852', 'D':'#1f7a3d', 'Y':'#fff0a6', 'W':'#ffffff', 'K':'#222222', 'P':'#ff9fb2', 'O':'#ff9f2e', 'V':'#a78bfa', 'R':'#ff5d73', 'C':'#34b96a', 'L':'#95e6ab' };
+
+var state = 'ready'; // ready | play | over
+var frame = 0;
+var speed = 5.5;
+var score = 0;
+var hi = 0;
+try { hi = parseInt(localStorage.getItem('dino-hi') || '0', 10) || 0; } catch(e){}
+var blinkUntil = 0;
+
+var dino = { x: 205, y: GROUND_Y, vy: 0, duck: false, leg: 0 };
+var obstacles = [];
+var clouds = [];
+var groundMarks = [];
+var nextSpawn = 90;
+var timeOffset = 0;
+var dust = [];
+var eggs = [];
+var eggTimer = 520;
+var babies = 0;
+var babyColors = ['#ff8fab','#4dabf7','#ffa94d','#b197fc','#63e6be'];
+var posHistory = [];
+var mtnFar = 0, mtnMid = 0, mtnNear = 0;
+var wasAir = false;
+var totalDist = 0;
+var invincibleUntil = 0;
+var flyingBabies = [];
+var mechaUntil = 0;
+var flyingObs = [];
+var confetti = [];
+function isMecha(){ return frame < mechaUntil; }
+function curSpeed(){ return speed * (isMecha() ? 1.55 : 1); }
+
+for (var i=0;i<4;i++) clouds.push({x: 150+i*220, y: 40+((i*37)%70)});
+for (var j=0;j<40;j++) groundMarks.push({x: j*24 + (j%3)*5, w: 4+(j%4)*3, dy: 6+(j%5)*3});
+
+
+var scoreHistory = [];
+try { scoreHistory = JSON.parse(localStorage.getItem('dino-scores') || '[]'); } catch(e){ scoreHistory = []; }
+function renderScorePanel(){
+  var best = document.getElementById('bestScore');
+  var hist = document.getElementById('scoreHistory');
+  if (!best || !hist) return;
+  best.textContent = hi;
+  if (!scoreHistory.length){
+    hist.innerHTML = '<div style="opacity:0.6; font-size:13px;">まだ記録がないよ</div>';
+    return;
+  }
+  var sorted = scoreHistory.slice().sort(function(a,b){ return b.s - a.s; });
+  hist.innerHTML = sorted.slice(0,20).map(function(r, idx){
+    var isBest = idx===0;
+    return '<div style="padding:2px 0; font-weight:' + (isBest?'bold':'normal') + '; color:' + (isBest?'#c2570a':'#335') + ';">' +
+      (idx+1) + '位　' + r.s + (isBest ? ' ★' : '') + '</div>';
+  }).join('');
+}
+function recordScore(sc){
+  scoreHistory.unshift({ s: sc, d: Date.now() });
+  scoreHistory = scoreHistory.slice(0, 30);
+  try { localStorage.setItem('dino-scores', JSON.stringify(scoreHistory)); } catch(e){}
+  renderScorePanel();
+}
+
+function reset(){
+  state='play'; frame=0; speed=6; score=0;
+  dino.y=GROUND_Y; dino.vy=0; dino.duck=false;
+  obstacles=[]; nextSpawn=80;
+  dust=[]; eggs=[]; eggTimer=520; babies=0; posHistory=[]; totalDist=0; invincibleUntil=0; flyingBabies=[]; mechaUntil=0; flyingObs=[]; confetti=[];
+}
+function jump(){
+  if (state==='ready' || state==='over'){ reset(); return; }
+  if (dino.y >= GROUND_Y){ dino.vy = -13.5; dino.duck=false; seJump();
+    for (var ji=0;ji<7;ji++) dust.push({x:dino.x+12+Math.random()*20, y:GROUND_Y-2, vx:-0.8-Math.random()*2, vy:-0.3-Math.random(), r:3+Math.random()*4, life:1});
+  }
+}
+function setDuck(v){
+  if (state!=='play') return;
+  dino.duck = v;
+  if (v && dino.y < GROUND_Y) dino.vy = Math.max(dino.vy, 14); // 空中で急降下
+}
+
+// ---- スプライト（自作ドット絵） ----
+var DINO = [
+"................GGGGGGGG",
+"...............OGWWKGGGG",
+"................GWKKGGGG",
+"................GGPPGG..",
+"................GGYY....",
+"...............GGGYY....",
+"..............GGGGYY....",
+".............GGGGGYY....",
+"D...........GGGGGGYY....",
+"DD.........GGGGGGGYY....",
+"DDD.......GGGGGGGGYY....",
+"DDDD.....GGGGGGGGGYY....",
+"DDDDD...GGGGGGGGGGYY....",
+".GGGGGGGGGGGGGGGGGGY....",
+"..GGGGGGGGGGGGGGGGG.....",
+"...GGGGGGGGGGGGGGG......",
+"....GGGGGGGGGGGGG.......",
+".....GGGGGGGGGGG........",
+"......GG....GG..........",
+"......GG....GG.........."
+];
+var DINO_LEGS_A = [
+"......GG.....O...........",
+"......O......GG..........",
+".....OO.................."
+];
+var DINO_LEGS_B = [
+"......O......GG..........",
+"......GG.....O...........",
+".............OO.........."
+];
+var DINO_DUCK = [
+"............................GGGGGGGG",
+"...........................OGWWKGGGG",
+"............................GWKKGGGG",
+"............................GGPPGG..",
+"D..........................GGGYY....",
+"DD........................GGGGYY....",
+"DDD......................GGGGGYY....",
+"DDDD....................GGGGGGYY....",
+"DDDDD..................GGGGGGGYY....",
+"DDDDDD....GGGGGGGGGGGGGGGGGGGGY.....",
+".GGGGGGGGGGGGGGGGGGGGGGGGGGGGG......",
+"..GGGGGGGGGGGGGGGGGGGGGGGGGGG.......",
+"...GGGGGGGGGGGGGGGGGGGGGGGGG........",
+"....GGGGGGGGGGGGGGGGGGGGGGG........."
+];
+var DINO_DUCK_LEGS_A = [
+"......GG..........GG..............",
+"......O...........O...............",
+".....OO..........................."
+];
+var DINO_DUCK_LEGS_B = [
+"......O...........GG..............",
+"......GG..........O...............",
+"..................OO.............."
+];
+var CACTUS_S = [
+"...RR...",
+"...CC...",
+"..CLCC..",
+"C.CLCC.C",
+"C.CLCC.C",
+"C.CLCC.C",
+"C.CLCC.C",
+"CCCCCCCC",
+"..CLCC..",
+"..CLCC..",
+"..CLCC..",
+"..CCCC.."
+];
+var CACTUS_L = [
+"....RR....",
+"....CC....",
+"...CLCC...",
+"C..CLCC..C",
+"C..CLCC..C",
+"C..CLCC..C",
+"CC.CLCC.CC",
+"CCCCCCCCCC",
+"...CLCC...",
+"...CLCC...",
+"...CLCC...",
+"...CLCC...",
+"...CLCC...",
+"...CCCC..."
+];
+var PTERO_UP = [
+"....V................",
+"....VV...............",
+"....VVV..............",
+"....VVVV.............",
+"..VVVVVVVVVV.........",
+"VVVVVVVVVVVVVVVVVVOO.",
+"....VVVV..VWKVV......",
+"..........V.........."
+];
+var PTERO_DOWN = [
+".....................",
+".....................",
+"..VVVVVVVVVV.........",
+"VVVVVVVVVVVVVVVVVVOO.",
+"....VVVV..VWKVV......",
+"....VVVV.............",
+"....VVV..............",
+"....V................"
+];
+var CLOUD = [
+".....########.....",
+"...##........##...",
+"..#............#..",
+".################."
+];
+
+var spriteCache = {};
+var mapIds = new WeakMap();
+var nextMapId = 1;
+function spriteImage(map, s, color, outline){
+  var id = mapIds.get(map);
+  if (!id){ id = nextMapId++; mapIds.set(map, id); }
+  var ckey = !color ? '' : (typeof color==='string' ? color : (color.G+'/'+color.D));
+  var key = id + '|' + s + '|' + ckey + '|' + (outline?1:0);
+  if (spriteCache[key]) return spriteCache[key];
+  var cols = 0;
+  for (var r=0;r<map.length;r++) cols = Math.max(cols, map[r].length);
+  var pad = outline ? 3 : 0;
+  var cv = document.createElement('canvas');
+  cv.width = Math.ceil(cols*s) + pad*2;
+  cv.height = Math.ceil(map.length*s) + pad*2;
+  var g = cv.getContext('2d');
+  function stamp(ox, oy, override){
+    for (var r=0;r<map.length;r++){
+      var row = map[r];
+      for (var c=0;c<row.length;c++){
+        var ch = row[c];
+        if (ch==='.' || ch===' ') continue;
+        var col = override || (color && typeof color==='object' && color[ch]) ||
+                  (typeof color==='string' ? color : PALETTE[ch]);
+        if (!col) continue;
+        g.fillStyle = col;
+        g.fillRect(pad + ox + c*s, pad + oy + r*s, Math.ceil(s), Math.ceil(s));
+      }
+    }
+  }
+  if (outline){
+    var oc = 'rgba(35,55,40,0.6)';
+    var offs = [[-2,0],[2,0],[0,-2],[0,2],[-1.4,-1.4],[1.4,-1.4],[-1.4,1.4],[1.4,1.4]];
+    for (var i=0;i<offs.length;i++) stamp(offs[i][0], offs[i][1], oc);
+  }
+  stamp(0,0,null);
+  spriteCache[key] = cv;
+  return cv;
+}
+function drawSprite(map, x, y, s, color){
+  ctx.drawImage(spriteImage(map, s, color, false), x, y);
+}
+
+function drawOutlined(map, x, y, s, color){
+  ctx.drawImage(spriteImage(map, s, color, true), x-3, y-3);
+}
+function groundShadow(cx, w, alpha){
+  ctx.fillStyle = 'rgba(90,60,20,' + alpha + ')';
+  ctx.beginPath(); ctx.ellipse(cx, GROUND_Y+7, w, 4.5, 0, 0, Math.PI*2); ctx.fill();
+}
+
+function dinoBox(){
+  if (dino.duck && dino.y >= GROUND_Y) return {x:dino.x+4, y:dino.y-32, w:62, h:32};
+  return {x:dino.x+6, y:dino.y-44, w:36, h:44};
+}
+
+function spawn(){
+  var r = Math.random();
+  if (score > 350 && r < 0.22){
+    var heights = [GROUND_Y-78, GROUND_Y-52, GROUND_Y-30];
+    var hy=heights[Math.floor(Math.random()*3)]; obstacles.push({type:'ptero', x:W+20, y:hy, baseY:hy, t:Math.random()*100, w:42, h:18, flap:0});
+  } else if (r < 0.45){
+    var n = 1 + Math.floor(Math.random()*3);
+    obstacles.push({type:'cactusS', x:W+20, y:GROUND_Y-36, w:16*n+4*(n-1), h:36, n:n});
+  } else {
+    var m = 1 + Math.floor(Math.random()*2);
+    obstacles.push({type:'cactusL', x:W+20, y:GROUND_Y-50, w:24*m+4*(m-1), h:50, n:m});
+  }
+  nextSpawn = Math.max(58, 98 - speed*2.6) + Math.random()*60;
+}
+
+function update(){
+  if (state !== 'play') return;
+  frame++;
+  speed = Math.min(11, 5.5 + frame/2600);
+  score += curSpeed() * 0.035;
+  var sc = Math.floor(score);
+  if (sc > 0 && sc % 100 === 0 && frame >= blinkUntil){ blinkUntil = frame + 40; seScore(); }
+
+  // 恐竜の物理
+  if (dino.y < GROUND_Y || dino.vy < 0){
+    dino.vy += 0.75;
+    dino.y += dino.vy;
+    if (dino.y >= GROUND_Y){ dino.y = GROUND_Y; dino.vy = 0; }
+  }
+  if (frame % 6 === 0) dino.leg = 1 - dino.leg;
+
+  // 障害物
+  if (--nextSpawn <= 0) spawn();
+  for (var i=obstacles.length-1;i>=0;i--){
+    var o = obstacles[i];
+    o.x -= curSpeed();
+    if (o.type==='ptero'){ o.flap++; o.t++; o.x -= 1.2; o.y = o.baseY + Math.sin(o.t/16)*11; }
+    if (o.x + o.w < -30) obstacles.splice(i,1);
+  }
+  // 山の遠近（パララックス）
+  mtnFar += curSpeed()*0.12; mtnMid += curSpeed()*0.3; mtnNear += curSpeed()*0.55;
+  // 土埃
+  if (dino.y >= GROUND_Y && frame % 4 === 0){
+    dust.push({x:dino.x+8, y:GROUND_Y-2, vx:-curSpeed()*0.35-Math.random(), vy:-0.4-Math.random()*0.8, r:3+Math.random()*4, life:1});
+  }
+  if (wasAir && dino.y >= GROUND_Y){ seLand();
+    for (var di=0;di<10;di++) dust.push({x:dino.x+14+Math.random()*22, y:GROUND_Y-2, vx:-1-Math.random()*2.4, vy:-0.5-Math.random()*1.4, r:3+Math.random()*5, life:1});
+  }
+  wasAir = dino.y < GROUND_Y;
+  for (var dp=dust.length-1;dp>=0;dp--){
+    var p=dust[dp]; p.x+=p.vx; p.y+=p.vy; p.vy-=0.015; p.r+=0.14; p.life-=0.028;
+    if (p.life<=0) dust.splice(dp,1);
+  }
+  // 恐竜の卵
+  if (babies < 5 && --eggTimer <= 0){
+    eggs.push({x:W+24, y:GROUND_Y-16, t:0});
+    eggTimer = 750 + Math.random()*650;
+  }
+  var bb = dinoBox();
+  for (var ei=eggs.length-1;ei>=0;ei--){
+    var eg=eggs[ei]; eg.x-=curSpeed(); eg.t++;
+    if (eg.x < -30){ eggs.splice(ei,1); continue; }
+    if (bb.x-6 < eg.x+22 && bb.x+bb.w+6 > eg.x && bb.y-6 < eg.y+26 && bb.y+bb.h+6 > eg.y){
+      eggs.splice(ei,1);
+      if (babies < 5) babies++; seEgg();
+      if (babies >= 5 && !isMecha()){
+        mechaUntil = frame + 480; // 8秒間
+        seTransform();
+        for (var spi3=0;spi3<30;spi3++) dust.push({x:dino.x+30, y:dino.y-40, vx:(Math.random()-0.5)*7, vy:-Math.random()*5, r:3+Math.random()*4, life:1, sparkle:true});
+      }
+      for (var si=0;si<12;si++) dust.push({x:eg.x+11, y:eg.y+8, vx:(Math.random()-0.5)*3, vy:-Math.random()*2.2, r:2.5+Math.random()*3, life:1, sparkle:true});
+    }
+  }
+  // チビ恐竜用の位置履歴（距離ベース：主人公の軌跡をそのままなぞる）
+  totalDist += curSpeed();
+  posHistory.push({d:totalDist, y:dino.y, duck:dino.duck});
+  while (posHistory.length && posHistory[0].d < totalDist - 420) posHistory.shift();
+  // メカ終了：チビ無しに戻り通常の無敵時間
+  if (mechaUntil && frame >= mechaUntil){
+    mechaUntil = 0;
+    babies = 0;
+    invincibleUntil = frame + 90;
+    seTransformEnd();
+    for (var spi2=0;spi2<22;spi2++) dust.push({x:dino.x+30, y:dino.y-40, vx:(Math.random()-0.5)*6, vy:-Math.random()*4, r:2.5+Math.random()*3.5, life:1, sparkle:true});
+  }
+  // フィーバー中の紙吹雪
+  if (isMecha() && frame%3===0 && confetti.length < 90){
+    var confColors = ['#e63946','#ff8c42','#ffd93d','#2ec4b6','#4361ee','#9b5de5','#ff70a6'];
+    confetti.push({ x:Math.random()*W, y:-10, vx:-2-Math.random()*3, vy:1.6+Math.random()*2.4,
+      rot:Math.random()*Math.PI, vr:(Math.random()-0.5)*0.3,
+      color:confColors[Math.floor(Math.random()*confColors.length)] });
+  }
+  for (var cfi=confetti.length-1; cfi>=0; cfi--){
+    var cf2=confetti[cfi];
+    cf2.x+=cf2.vx; cf2.y+=cf2.vy; cf2.rot+=cf2.vr;
+    if (cf2.y > H+16 || cf2.x < -20) confetti.splice(cfi,1);
+  }
+  // 吹き飛んだ障害物
+  for (var foi=flyingObs.length-1; foi>=0; foi--){
+    var fo=flyingObs[foi];
+    fo.x+=fo.vx; fo.y+=fo.vy; fo.vy+=0.6; fo.rot+=fo.vr;
+    if (fo.y > H+80 || fo.x < -120) flyingObs.splice(foi,1);
+  }
+  // 吹っ飛んだチビ
+  for (var fi=flyingBabies.length-1; fi>=0; fi--){
+    var fb=flyingBabies[fi];
+    fb.x+=fb.vx; fb.y+=fb.vy; fb.vy+=0.55; fb.rot+=fb.vr;
+    if (fb.y > H+60) flyingBabies.splice(fi,1);
+  }
+  // 背景
+  clouds.forEach(function(c){ c.x -= curSpeed()*0.25; if (c.x < -80){ c.x = W+40; c.y = 35+Math.random()*80; } });
+  groundMarks.forEach(function(g){ g.x -= curSpeed(); if (g.x < -20) g.x += W+40; });
+
+  // 当たり判定（少し甘め）
+  var b = dinoBox();
+  for (var k=0;k<obstacles.length;k++){
+    var ob = obstacles[k];
+    var pad = 5;
+    if (b.x+pad < ob.x+ob.w-pad && b.x+b.w-pad > ob.x+pad &&
+        b.y+pad < ob.y+ob.h-pad && b.y+b.h-pad > ob.y+pad){
+      if (isMecha()){
+        // 巨大メカ恐竜：障害物を吹き飛ばす
+        flyingObs.push({ type:ob.type, n:ob.n||1, x:ob.x, y:ob.y, w:ob.w, h:ob.h,
+          vx:6+Math.random()*5, vy:-9-Math.random()*5, rot:0, vr:(Math.random()-0.5)*0.5 });
+        obstacles.splice(obstacles.indexOf(ob),1);
+        seSmash();
+        for (var spi4=0;spi4<14;spi4++) dust.push({x:ob.x+ob.w/2, y:ob.y+ob.h/2, vx:(Math.random()-0.5)*6, vy:-Math.random()*4, r:2.5+Math.random()*3.5, life:1, sparkle:true});
+      } else if (frame < invincibleUntil){
+        // 無敵時間中はすり抜ける
+      } else if (babies >= 1){
+        // チビ全員が身代わりになって吹っ飛ぶ＋1秒無敵
+        for (var bi2=0; bi2<babies; bi2++){
+          flyingBabies.push({ x:dino.x-8-(bi2+1)*40, y:dino.y-20,
+            vx:-2-Math.random()*3.5, vy:-7-Math.random()*4.5,
+            rot:0, vr:(Math.random()-0.5)*0.45, color:babyColors[bi2%babyColors.length] });
+        }
+        babies = 0; seHit();
+        invincibleUntil = frame + 90;
+        for (var spi=0;spi<16;spi++) dust.push({x:dino.x+20, y:dino.y-24, vx:(Math.random()-0.5)*5, vy:-Math.random()*3.4, r:2.5+Math.random()*3, life:1, sparkle:true});
+      } else {
+        state = 'over'; seOver(); recordScore(sc);
+        if (sc > hi){ hi = sc; try{ localStorage.setItem('dino-hi', String(hi)); }catch(e){} }
+      }
+      break;
+    }
+  }
+}
+
+function pad5(n){ var s = String(Math.floor(n)); while (s.length<5) s='0'+s; return s; }
+
+
+function hexRgb(h){ return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]; }
+function lerpColor(a,b,t){
+  var A=hexRgb(a), B=hexRgb(b);
+  return 'rgb(' + Math.round(A[0]+(B[0]-A[0])*t) + ',' + Math.round(A[1]+(B[1]-A[1])*t) + ',' + Math.round(A[2]+(B[2]-A[2])*t) + ')';
+}
+// 1日 = 3600フレーム（約60秒）。朝→昼→夕焼け→夜→朝
+var DAY_KEYS = [
+  {p:0.00, top:'#8fd8ff', bot:'#fff3c4', hill:'#9fd8b4', hill2:'#7cc79a', sand:'#f7d774', dark:0},
+  {p:0.32, top:'#5ec8ff', bot:'#d8f6ff', hill:'#8fd0a8', hill2:'#66b98a', sand:'#f9dc82', dark:0},
+  {p:0.52, top:'#ffb27d', bot:'#ffe3a3', hill:'#d9a07e', hill2:'#bd8465', sand:'#f6c97e', dark:0.18},
+  {p:0.68, top:'#3a4a86', bot:'#6677b8', hill:'#4a7a6e', hill2:'#3c665c', sand:'#c9b078', dark:0.85},
+  {p:0.86, top:'#33427c', bot:'#5a6cab', hill:'#447065', hill2:'#375c54', sand:'#bfa76e', dark:0.85},
+  {p:1.00, top:'#8fd8ff', bot:'#fff3c4', hill:'#9fd8b4', hill2:'#7cc79a', sand:'#f7d774', dark:0}
+];
+function dayPalette(){
+  var p = ((frame + timeOffset) % 3600) / 3600;
+  for (var i=0;i<DAY_KEYS.length-1;i++){
+    var a=DAY_KEYS[i], b=DAY_KEYS[i+1];
+    if (p >= a.p && p <= b.p){
+      var t = (p - a.p) / (b.p - a.p);
+      return { p:p, top:lerpColor(a.top,b.top,t), bot:lerpColor(a.bot,b.bot,t),
+               hill:lerpColor(a.hill,b.hill,t), hill2:lerpColor(a.hill2,b.hill2,t),
+               sand:lerpColor(a.sand,b.sand,t), dark:a.dark+(b.dark-a.dark)*t };
+    }
+  }
+  return DAY_KEYS[0];
+}
+function drawMountains(offset, baseY, peakH, segW, color){
+  ctx.fillStyle = color;
+  var start = -(offset % segW) - segW;
+  for (var x=start; x<W+segW; x+=segW){
+    ctx.beginPath();
+    ctx.moveTo(x, GROUND_Y);
+    ctx.lineTo(x + segW*0.5, GROUND_Y - peakH);
+    ctx.lineTo(x + segW, GROUND_Y);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  var pal = dayPalette();
+  document.body.style.background = pal.top;
+  document.getElementById('hint').style.color = pal.dark > 0.5 ? '#cdd8ff' : '#888';
+  var sky = ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,pal.top); sky.addColorStop(1,pal.bot);
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
+  // 星（夜）
+  if (pal.dark > 0.15){
+    ctx.fillStyle = '#ffffff';
+    for (var sti=0; sti<70; sti++){
+      var sx = (sti*137) % W, sy = (sti*53) % 150 + 8;
+      ctx.globalAlpha = pal.dark * (0.25 + 0.45*((sti*29)%10)/10);
+      ctx.fillRect(sx, sy, 2.4, 2.4);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // 太陽（朝〜夕方に弧を描く）
+  var sunP = pal.p / 0.62;
+  if (sunP >= 0 && sunP <= 1){
+    var sunX = 70 + sunP * (W-140);
+    var sunY = 190 - Math.sin(sunP*Math.PI) * 140;
+    ctx.fillStyle = pal.p > 0.42 ? '#ff8c42' : '#ffd93d';
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath(); ctx.arc(sunX,sunY,40,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(sunX,sunY,30,0,Math.PI*2); ctx.fill();
+  }
+  // 月（夜）
+  var moonP = (pal.p - 0.62) / 0.38;
+  if (moonP >= 0 && moonP <= 1){
+    var moonX = 70 + moonP * (W-140);
+    var moonY = 170 - Math.sin(moonP*Math.PI) * 120;
+    ctx.fillStyle = '#fdf6d8';
+    ctx.beginPath(); ctx.arc(moonX,moonY,24,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#e8dfae';
+    ctx.beginPath(); ctx.arc(moonX-7,moonY-5,5,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(moonX+8,moonY+7,4,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(moonX+4,moonY-11,3,0,Math.PI*2); ctx.fill();
+  }
+  // 山（遠・中・近の3層パララックス）
+  drawMountains(mtnFar, GROUND_Y, 118, 380, pal.hill);
+  drawMountains(mtnMid + 140, GROUND_Y, 88, 300, pal.hill2);
+  drawMountains(mtnNear + 60, GROUND_Y, 52, 230, pal.hill);
+  // 雲
+  ctx.globalAlpha = 1 - pal.dark*0.75; clouds.forEach(function(c){ drawSprite(CLOUD, c.x, c.y, 3, '#ffffff'); }); ctx.globalAlpha = 1;
+
+  // 地面（砂地）
+  ctx.fillStyle = pal.sand;
+  ctx.fillRect(0, GROUND_Y+2, W, H-GROUND_Y);
+  ctx.fillStyle = '#b07d2b';
+  ctx.fillRect(0, GROUND_Y+2, W, 3);
+  ctx.fillStyle='#d9a441'; groundMarks.forEach(function(g){ ctx.fillRect(g.x, GROUND_Y+2+g.dy, g.w, 2); });
+
+  // 障害物
+  obstacles.forEach(function(o){
+    groundShadow(o.x + o.w/2, o.w*0.55, o.type==='ptero' ? 0.14 : 0.28);
+    if (o.type==='cactusS'){
+      for (var i=0;i<o.n;i++) drawOutlined(CACTUS_S, o.x + i*20, o.y, 3);
+    } else if (o.type==='cactusL'){
+      for (var j=0;j<o.n;j++) drawOutlined(CACTUS_L, o.x + j*28, o.y, 3.6);
+    } else {
+      drawOutlined((Math.floor(o.flap/10)%2===0)?PTERO_UP:PTERO_DOWN, o.x, o.y-6, 3.2);
+    }
+  });
+
+  // 恐竜の卵
+  eggs.forEach(function(eg){
+    var bob = Math.sin(eg.t/10)*2;
+    ctx.fillStyle = '#fff6e0';
+    ctx.beginPath(); ctx.ellipse(eg.x+11, eg.y+13+bob, 11, 14, 0, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#d9b36c'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#7ed492';
+    ctx.beginPath(); ctx.arc(eg.x+7, eg.y+9+bob, 3, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(eg.x+15, eg.y+16+bob, 2.6, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(eg.x+12, eg.y+6+bob, 2.2, 0, Math.PI*2); ctx.fill();
+  });
+  // 土埃
+  dust.forEach(function(p){
+    ctx.globalAlpha = Math.max(0, p.life) * 0.55;
+    ctx.fillStyle = p.sparkle ? '#ffd93d' : '#d9b878';
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  // フィーバータイム演出
+  if (isMecha()){
+    // 放射状の光
+    ctx.save();
+    ctx.translate(dino.x+34, dino.y-52);
+    ctx.rotate(frame*0.012);
+    for (var ray=0; ray<12; ray++){
+      ctx.rotate(Math.PI/6);
+      ctx.fillStyle = ray%2 ? 'rgba(255,217,61,0.13)' : 'rgba(255,140,66,0.13)';
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(430,-34); ctx.lineTo(430,34); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    // スピードライン
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2.5;
+    for (var sli=0; sli<14; sli++){
+      var slx = W - ((frame*26 + sli*173) % (W+240)) + 120;
+      var sly = 24 + ((sli*47) % 220);
+      ctx.beginPath(); ctx.moveTo(slx, sly); ctx.lineTo(slx+54+((sli*31)%40), sly); ctx.stroke();
+    }
+    // 紙吹雪
+    confetti.forEach(function(cf){
+      ctx.save(); ctx.translate(cf.x, cf.y); ctx.rotate(cf.rot);
+      ctx.fillStyle = cf.color; ctx.fillRect(-4,-2.5,8,5);
+      ctx.restore();
+    });
+  }
+  // チビ恐竜（主人公の軌跡を距離遅れでなぞるので障害物も同じように跳び越える）
+  for (var bi=(isMecha()? -1 : babies-1); bi>=0; bi--){
+    var targetD = totalDist - (bi+1)*42;
+    var hist = null;
+    var lo=0, hi3=posHistory.length-1;
+    while (lo <= hi3){
+      var mid = (lo+hi3)>>1;
+      if (posHistory[mid].d <= targetD){ hist = posHistory[mid]; lo = mid+1; }
+      else hi3 = mid-1;
+    }
+    if (!hist) hist = posHistory[0] || {y:GROUND_Y, duck:false};
+    var bx = dino.x - 8 - (bi+1)*42;
+    var by = hist.y;
+    var bpal = { G:babyColors[bi%babyColors.length], D:babyColors[bi%babyColors.length] };
+    groundShadow(bx+16, 17, 0.22);
+    if (hist.duck && by >= GROUND_Y){
+      var bs2 = 1.05;
+      drawOutlined(DINO_DUCK, bx-6, by - (DINO_DUCK.length+3)*bs2 + 2, bs2, bpal);
+      drawSprite(dino.leg ? DINO_DUCK_LEGS_B : DINO_DUCK_LEGS_A, bx-6, by - 3*bs2 + 2, bs2, bpal);
+    } else {
+      var bs = 1.35;
+      drawOutlined(DINO, bx, by - (DINO.length+3)*bs + 2, bs, bpal);
+      drawSprite(dino.leg ? DINO_LEGS_B : DINO_LEGS_A, bx, by - 3*bs + 2, bs, bpal);
+    }
+  }
+  // フィーバー中の紙吹雪
+  if (isMecha() && frame%3===0 && confetti.length < 90){
+    var confColors = ['#e63946','#ff8c42','#ffd93d','#2ec4b6','#4361ee','#9b5de5','#ff70a6'];
+    confetti.push({ x:Math.random()*W, y:-10, vx:-2-Math.random()*3, vy:1.6+Math.random()*2.4,
+      rot:Math.random()*Math.PI, vr:(Math.random()-0.5)*0.3,
+      color:confColors[Math.floor(Math.random()*confColors.length)] });
+  }
+  for (var cfi=confetti.length-1; cfi>=0; cfi--){
+    var cf2=confetti[cfi];
+    cf2.x+=cf2.vx; cf2.y+=cf2.vy; cf2.rot+=cf2.vr;
+    if (cf2.y > H+16 || cf2.x < -20) confetti.splice(cfi,1);
+  }
+  // 吹き飛んだ障害物
+  flyingObs.forEach(function(fo){
+    ctx.save();
+    ctx.translate(fo.x+fo.w/2, fo.y+fo.h/2);
+    ctx.rotate(fo.rot);
+    if (fo.type==='cactusS'){ for (var i=0;i<fo.n;i++) drawOutlined(CACTUS_S, -fo.w/2+i*20, -fo.h/2, 3); }
+    else if (fo.type==='cactusL'){ for (var j=0;j<fo.n;j++) drawOutlined(CACTUS_L, -fo.w/2+j*28, -fo.h/2, 3.6); }
+    else drawOutlined(PTERO_UP, -fo.w/2, -fo.h/2-6, 3.2);
+    ctx.restore();
+  });
+  // 吹っ飛んだチビ
+  flyingBabies.forEach(function(fb){
+    ctx.save();
+    ctx.translate(fb.x+16, fb.y);
+    ctx.rotate(fb.rot);
+    drawOutlined(DINO, -16, -16, 1.35, { G:fb.color, D:fb.color });
+    ctx.restore();
+  });
+
+  // 恐竜（無敵時間中は点滅）
+  if (frame < invincibleUntil && Math.floor(frame/4)%2===0) ctx.globalAlpha = 0.25;
+  var legMap, bodyMap, dx, dy, s;
+  if (dino.duck && dino.y >= GROUND_Y){
+    bodyMap = DINO_DUCK; legMap = dino.leg ? DINO_DUCK_LEGS_B : DINO_DUCK_LEGS_A;
+    s = 2.7; dx = dino.x - 6; dy = dino.y - (bodyMap.length+legMap.length)*s + 2;
+  } else {
+    bodyMap = DINO; legMap = (dino.y < GROUND_Y) ? DINO_LEGS_A : (dino.leg ? DINO_LEGS_B : DINO_LEGS_A);
+    s = 2.7; dx = dino.x - 4; dy = dino.y - (bodyMap.length+legMap.length)*s + 2;
+  }
+  var airH = Math.max(0, GROUND_Y - dino.y);
+  if (isMecha()){
+    // 巨大メカ恐竜（チビ5匹合体）
+    if (mechaUntil - frame < 60 && Math.floor(frame/4)%2===0) ctx.globalAlpha = 0.45;
+    var ms = 5.6;
+    var mdx = dino.x - 30, mdy = dino.y - (DINO.length+3)*ms + 2;
+    groundShadow(dino.x+34, Math.max(26, 68 - airH*0.24), Math.max(0.12, 0.34 - airH*0.0016));
+    // 背中のフィン
+    ctx.fillStyle = '#e4572e';
+    for (var fin=0; fin<3; fin++){
+      var fx = mdx + ms*(7+fin*3.4), fy = mdy + ms*(6.4-fin*1.1);
+      ctx.beginPath(); ctx.moveTo(fx, fy+ms*4.4); ctx.lineTo(fx+ms*1.7, fy-ms*1.8); ctx.lineTo(fx+ms*3.6, fy+ms*4.4); ctx.closePath(); ctx.fill();
+    }
+    drawOutlined(DINO, mdx, mdy, ms, { G:'#a9bfd3', D:'#647e99' });
+    drawSprite(dino.leg ? DINO_LEGS_B : DINO_LEGS_A, mdx, mdy + DINO.length*ms, ms, { G:'#a9bfd3', D:'#647e99' });
+    // 胸のコア
+    var corePulse = 8 + Math.sin(frame*0.35)*2.4;
+    ctx.fillStyle = '#ffd93d';
+    ctx.beginPath(); ctx.arc(mdx+ms*11.5, mdy+ms*11.5, corePulse+4, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff6d8';
+    ctx.beginPath(); ctx.arc(mdx+ms*11.5, mdy+ms*11.5, corePulse*0.55, 0, Math.PI*2); ctx.fill();
+    // バイザー（赤い目）
+    ctx.fillStyle = '#e63946';
+    ctx.fillRect(mdx+ms*16.2, mdy+ms*2.1, ms*3.8, ms*1.3);
+    // アンテナ
+    ctx.strokeStyle = '#647e99'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(mdx+ms*16.6, mdy+ms*0.9); ctx.lineTo(mdx+ms*19, mdy-ms*3.6); ctx.stroke();
+    ctx.fillStyle = (Math.floor(frame/12)%2===0) ? '#e63946' : '#ffb3ba';
+    ctx.beginPath(); ctx.arc(mdx+ms*19.2, mdy-ms*4, 6, 0, Math.PI*2); ctx.fill();
+    // 残り時間ゲージ
+    var remain = Math.max(0, Math.min(1, (mechaUntil - frame) / 480));
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillRect(W/2-90, 14, 180, 10);
+    ctx.fillStyle = '#e4572e';
+    ctx.fillRect(W/2-90, 14, 180*remain, 10);
+    // FEVER TIME!
+    var feverColors = ['#e63946','#ff8c42','#ffd93d','#2ec4b6','#4361ee','#9b5de5'];
+    ctx.textAlign = 'center';
+    ctx.font = 'bold ' + (30 + Math.sin(frame*0.3)*3) + 'px sans-serif';
+    ctx.fillStyle = feverColors[Math.floor(frame/7)%feverColors.length];
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 5;
+    ctx.strokeText('FEVER TIME!', W/2, 58);
+    ctx.fillText('FEVER TIME!', W/2, 58);
+    ctx.globalAlpha = 1;
+  } else {
+    groundShadow(dino.x+26, Math.max(12, 30 - airH*0.14), Math.max(0.10, 0.30 - airH*0.0016));
+    drawOutlined(bodyMap, dx, dy, s);
+    drawSprite(legMap, dx, dy + bodyMap.length*s, s);
+  }
+  ctx.globalAlpha = 1;
+  if (state==='over'){
+    // ×目
+    ctx.fillStyle = '#fff';
+    var ex = dx + (dino.duck? 66:40), ey = dy + 2;
+    ctx.fillRect(ex, ey, 7, 7);
+    ctx.fillStyle = GRAY;
+    ctx.fillRect(ex, ey, 2, 2); ctx.fillRect(ex+5, ey, 2, 2);
+    ctx.fillRect(ex+2, ey+2, 3, 3);
+    ctx.fillRect(ex, ey+5, 2, 2); ctx.fillRect(ex+5, ey+5, 2, 2);
+  }
+
+  // スコア
+  var ink = pal.dark > 0.3 ? '#fff6d8' : '#17557a';
+  ctx.fillStyle = ink;
+  ctx.font = 'bold 20px "Courier New", monospace';
+  ctx.textAlign = 'right';
+  var showScore = !(frame < blinkUntil && Math.floor(frame/8)%2===0);
+  var text = (hi>0 ? 'HI ' + pad5(hi) + '  ' : '') + (showScore ? pad5(score) : '     ');
+  ctx.fillText(text, W-24, 36);
+
+  if (state==='ready'){
+    ctx.fillStyle = ink;
+    ctx.textAlign='center';
+    ctx.font='bold 26px "Courier New", monospace';
+    ctx.fillText('タップして スタート！', W/2, 120);
+  }
+  if (state==='over'){
+    ctx.fillStyle = ink;
+    ctx.textAlign='center';
+    ctx.font='bold 30px "Courier New", monospace';
+    ctx.fillText('G A M E   O V E R', W/2, 110);
+    // リスタート矢印
+    ctx.strokeStyle = ink; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(W/2, 150, 16, 0.6, Math.PI*1.85); ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.moveTo(W/2+14, 132); ctx.lineTo(W/2+24, 146); ctx.lineTo(W/2+6, 148);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+function loop(){ update(); draw(); requestAnimationFrame(loop); }
+
+// デモ表示用（スクリーンショット確認時のみ ?demo）
+
+
+// ===== BGM・SE（WebAudioで合成、外部ファイルなし） =====
+var AC = null, masterGain = null, noiseBuf = null;
+var muted = false;
+var bgmTimer = null, bgmStep = 0, bgmNextTime = 0;
+function initAudio(){
+  if (AC) { if (AC.state==='suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = AC.createGain(); masterGain.gain.value = 0.9;
+    masterGain.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+    bgmNextTime = AC.currentTime + 0.06;
+    bgmTimer = setInterval(scheduleBgm, 90);
+  } catch(e){ AC = null; }
+}
+function drum(time, freq, dur, vol, slideTo){
+  if (!AC || muted) return;
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(freq, time);
+  o.frequency.exponentialRampToValueAtTime(slideTo || freq*0.45, time+dur);
+  g.gain.setValueAtTime(vol, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time+dur);
+  o.connect(g); g.connect(masterGain);
+  o.start(time); o.stop(time+dur+0.02);
+}
+function shaker(time, vol){
+  if (!AC || muted) return;
+  var src = AC.createBufferSource(); src.buffer = noiseBuf;
+  var f = AC.createBiquadFilter(); f.type='highpass'; f.frequency.value=5200;
+  var g = AC.createGain();
+  g.gain.setValueAtTime(vol, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time+0.07);
+  src.connect(f); f.connect(g); g.connect(masterGain);
+  src.start(time, Math.random()*0.5); src.stop(time+0.09);
+}
+function tone(time, freq, dur, vol, type, slideTo){
+  if (!AC || muted) return;
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'triangle';
+  o.frequency.setValueAtTime(freq, time);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, time+dur);
+  g.gain.setValueAtTime(vol, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time+dur);
+  o.connect(g); g.connect(masterGain);
+  o.start(time); o.stop(time+dur+0.02);
+}
+// 原始的な太鼓パターン（16ステップ）＋低音ドローン＋たまに骨笛っぽい音
+var BASS_NOTES = [73.4, 73.4, 87.3, 98.0]; // D2 D2 F2 G2
+function scheduleBgm(){
+  if (!AC) return;
+  var fever = (typeof isMecha==='function' && isMecha() && state==='play');
+  var stepDur = 60 / (fever ? 172 : (118 + Math.min(28, (speed-5.5)*5))) / 2;
+  while (bgmNextTime < AC.currentTime + 0.22){
+    if (state==='play' && !muted){
+      var t = bgmNextTime, st = bgmStep % 16, bar = Math.floor(bgmStep/16) % 4;
+      if (fever){
+        // フィーバー専用：速い太鼓＋ベースリフ＋きらきらアルペジオ
+        if (st%2===0) drum(t, 132, 0.26, 0.9);
+        if (st===4 || st===12) drum(t, 210, 0.18, 0.55);
+        if (st%2===1) shaker(t, 0.2);
+        var riff = [146.8,146.8,174.6,196.0,220.0,196.0,174.6,130.8];
+        if (st%2===0) tone(t, riff[(st/2)%8], stepDur*1.8, 0.22, 'sawtooth');
+        var arp = [587,740,880,1175,880,740];
+        tone(t, arp[bgmStep%6], stepDur*0.95, 0.07, 'triangle');
+      } else {
+      if (st===0 || st===6 || st===10) drum(t, 118, 0.34, 0.85);          // 大太鼓
+      if (st===4 || st===12) drum(t, 168, 0.22, 0.5);                      // 中太鼓
+      if (st===14) drum(t, 220, 0.16, 0.42);                               // 小太鼓
+      if (st%2===1) shaker(t, st%4===3 ? 0.16 : 0.09);                     // シェイカー
+      if (st===0) tone(t, BASS_NOTES[bar], stepDur*7.5, 0.20, 'sawtooth'); // 低音ドローン
+      if (bar===3 && st===8) tone(t, 587, 0.34, 0.10, 'sine', 880);        // 骨笛
+      if (bar===1 && st===12) tone(t, 440, 0.26, 0.08, 'sine', 587);
+      }
+    }
+    bgmNextTime += stepDur;
+    bgmStep++;
+  }
+}
+function seJump(){ if(AC&&!muted) tone(AC.currentTime, 300, 0.18, 0.16, 'sine', 720); }
+function seLand(){ if(AC&&!muted) drum(AC.currentTime, 95, 0.14, 0.35); }
+function seEgg(){
+  if(!AC||muted) return; var t=AC.currentTime;
+  tone(t, 784, 0.12, 0.16, 'triangle');
+  tone(t+0.09, 988, 0.12, 0.16, 'triangle');
+  tone(t+0.18, 1319, 0.22, 0.18, 'triangle');
+}
+function seHit(){
+  if(!AC||muted) return; var t=AC.currentTime;
+  drum(t, 140, 0.4, 0.9, 42);
+  for (var i=0;i<4;i++) tone(t+0.05*i, 1200+Math.random()*700, 0.16, 0.10, 'square', 500);
+}
+function seOver(){
+  if(!AC||muted) return; var t=AC.currentTime;
+  drum(t, 130, 0.5, 0.9, 40);
+  tone(t+0.1, 392, 0.3, 0.16, 'triangle', 370);
+  tone(t+0.42, 330, 0.34, 0.16, 'triangle', 311);
+  tone(t+0.78, 262, 0.6, 0.18, 'triangle', 196);
+}
+function seTransform(){
+  if(!AC||muted) return; var t=AC.currentTime;
+  [262,392,523,784,1047].forEach(function(f,i){ tone(t+i*0.09, f, 0.28, 0.16, 'square'); });
+  drum(t+0.45, 150, 0.5, 0.9, 45);
+  tone(t+0.45, 1568, 0.4, 0.12, 'sine', 2093);
+}
+function seTransformEnd(){
+  if(!AC||muted) return; var t=AC.currentTime;
+  [784,523,392].forEach(function(f,i){ tone(t+i*0.1, f, 0.24, 0.13, 'square'); });
+}
+function seSmash(){
+  if(!AC||muted) return; var t=AC.currentTime;
+  drum(t, 170, 0.3, 0.85, 50);
+  tone(t, 900, 0.16, 0.10, 'square', 240);
+}
+function seScore(){ if(AC&&!muted) tone(AC.currentTime, 1568, 0.14, 0.10, 'sine'); }
+
+// 入力
+document.addEventListener('keydown', function(e){
+  if (e.code==='Space' || e.code==='ArrowUp'){ e.preventDefault(); if(!e.repeat) jump(); }
+  if (e.code==='ArrowDown'){ e.preventDefault(); setDuck(true); }
+});
+document.addEventListener('keyup', function(e){
+  if (e.code==='ArrowDown') setDuck(false);
+});
+var touchY = null;
+var swipedDown = false;
+document.addEventListener('touchstart', function(e){
+  initAudio();
+  touchY = e.touches[0].clientY; swipedDown = false;
+  jump();
+}, {passive:true});
+document.addEventListener('touchmove', function(e){
+  if (touchY !== null && e.touches[0].clientY - touchY > 22){ swipedDown = true; setDuck(true); }
+}, {passive:true});
+document.addEventListener('touchend', function(){ touchY = null; if (swipedDown) setDuck(false); swipedDown = false; });
+document.addEventListener('mousedown', function(){ initAudio(); jump(); });
+document.addEventListener('keydown', function(){ initAudio(); });
+var muteBtn = document.getElementById('muteBtn');
+['touchstart','mousedown'].forEach(function(ev){
+  muteBtn.addEventListener(ev, function(e){ e.stopPropagation(); }, {passive:true});
+});
+muteBtn.addEventListener('click', function(e){
+  e.stopPropagation();
+  initAudio();
+  muted = !muted;
+  muteBtn.innerHTML = muted ? '&#215;' : '&#9835;'; muteBtn.style.opacity = muted ? '0.45' : '0.8';
+});
+
+renderScorePanel();
+loop();
+})();
+</script>
+<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom, 0px));width:48px;height:48px;border-radius:50%;background:#ffffff;border:2px solid rgba(0,0,0,0.08);box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1;text-decoration:none;z-index:99999;-webkit-tap-highlight-color:transparent;">🏠</a>
+</body>
+</html>
