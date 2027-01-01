@@ -81,8 +81,8 @@ let readyBall=null,pulling=false,pullPower=0,pullStartY=0,respawnT=0;
 const ojisan={x:178,y:228,rx:62,ry:52};
 const mouth={x:178,y:254,rx:36,ry:18};
 const hands=[{x:100,y:262,r:18},{x:256,y:262,r:18}];
-const bumpers=[{x:58,y:132,r:25,c:"#ff5252",flash:0},{x:298,y:132,r:25,c:"#40c4ff",flash:0},
-               {x:58,y:384,r:23,c:"#ffd740",flash:0},{x:298,y:384,r:23,c:"#69f0ae",flash:0}];
+const bumpers=[{x:70,y:132,r:25,c:"#ff5252",flash:0},{x:286,y:132,r:25,c:"#40c4ff",flash:0},
+               {x:72,y:384,r:23,c:"#ffd740",flash:0},{x:284,y:384,r:23,c:"#69f0ae",flash:0}];
 const slings=[{x1:52,y1:452,x2:118,y2:508,flash:0},{x1:304,y1:452,x2:238,y2:508,flash:0}];
 const pins=[];
 for(let row=0;row<3;row++)for(let i=0;i<6;i++){
@@ -93,7 +93,7 @@ for(let row=0;row<3;row++)for(let i=0;i<6;i++){
   if(Math.hypot(x-178,y-74)<64)continue;   /* ベル周りにピンの罠を作らない */
   pins.push({x,y,r:5});
 }
-[[42,300],[314,300],[42,470],[314,470],[112,478],[244,478]].forEach(p=>pins.push({x:p[0],y:p[1],r:5}));
+[[56,306],[300,306],[48,474],[308,474],[112,478],[244,478]].forEach(p=>pins.push({x:p[0],y:p[1],r:5}));
 const starPocket={x:178,y:432,r:24,flash:0};
 const bell={x:178,y:74,r:17,flash:0};
 const flippers=[
@@ -104,8 +104,7 @@ let flipDown=false;
 const walls=[
  {x1:8,y1:492,x2:88,y2:570},          /* 左ドレインガイド */
  {x1:LANE_X,y1:492,x2:268,y2:570},    /* 右ドレインガイド */
- {x1:8,y1:326,x2:48,y2:380},
- {x1:LANE_X,y1:326,x2:308,y2:380},
+ /* 斜めガイドは手・壁との間にポケットを作るため置かない */
  {x1:LANE_X,y1:120,x2:LANE_X,y2:H},   /* レーン仕切り */
 ];
 const lamps=[];                          /* 上部の光るランプ列 */
@@ -358,13 +357,16 @@ function step(){
     }
     b.x+=b.vx;b.y+=b.vy;b.rot+=b.vx*0.03;
     const speed=Math.hypot(b.vx,b.vy);
-    if(b.anchorX===undefined||Math.hypot(b.x-b.anchorX,b.y-b.anchorY)>12){
+    /* アンチスタック: 18px四方のエリアに約2.5秒滞在したら挟まりと判定。
+       振動で小刻みに動いてもアンカーは更新されない */
+    if(b.anchorX===undefined||Math.hypot(b.x-b.anchorX,b.y-b.anchorY)>18){
       b.anchorX=b.x;b.anchorY=b.y;b.anchorT=frame;
-    }else if(frame-b.anchorT>95&&b.x<=LANE_X){
-      /* どこかに引っかかっている: 中央寄り上方向へ弾き出す */
+    }else if(frame-b.anchorT>150&&b.x<=LANE_X){
       antiStuckCount++;
-      b.vx=(b.x<178?1:-1)*(2.6+Math.random()*1.4);
-      b.vy=-3.6-Math.random()*1.2;
+      const dir=b.x<178?1:-1;
+      b.x+=dir*24;                       /* くさびから物理的に引き抜く */
+      b.vx=dir*(5.2+Math.random()*1.2);
+      b.vy=-6.4-Math.random()*1.2;
       b.anchorX=b.x;b.anchorY=b.y;b.anchorT=frame;
       tone(900,1500,0.12,"triangle",0.12);
     }
@@ -375,10 +377,13 @@ function step(){
     lamps.forEach(l=>{
       if(Math.hypot(b.x-l.x,b.y-l.y)<30&&l.flash<=0){l.flash=26;addScore(10);tone(1200,1800,0.1,"triangle",0.1);}
     });
+    if(b.bumperCool>0)b.bumperCool--;
     bumpers.forEach(bp=>collideCircle(b,bp.x,bp.y,bp.r,1.25,()=>{
+      if(b.bumperCool>0)return;b.bumperCool=14;
       bp.flash=12;addScore(30);sndBumper();
       const a=Math.atan2(b.y-bp.y,b.x-bp.x);
-      b.vx+=Math.cos(a)*3.0;b.vy+=Math.sin(a)*3.0;
+      b.vx+=Math.cos(a)*3.0+(Math.random()*2-1)*1.3;  /* 真上バウンドの無限ループ防止 */
+      b.vy+=Math.sin(a)*3.0;
     }));
     slings.forEach(s=>collideSegment(b,s.x1,s.y1,s.x2,s.y2,0.4,3.2,(nx,ny,vn)=>{
       if(vn<-1){s.flash=12;addScore(20);sndSling();}
