@@ -1679,7 +1679,7 @@ function noiseBurst(dur,vol,filterFreq,delay){
   for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
   var src=AC.createBufferSource();src.buffer=buf;
   var f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=filterFreq||1200;
-  var g=AC.createGain();g.gain.value=vol||0.1;
+  var g=AC.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol||0.1,t0+0.03);g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
   src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t0);
 }
 function crySound(){
@@ -1688,9 +1688,9 @@ function crySound(){
   else if(current===PETS.cat){tone(720,0.42,'sine',0.11,980);tone(980,0.3,'sine',0.09,640,0.34);}
   else if(current===PETS.hamster){tone(1650,0.09,'sine',0.07,2100);tone(1750,0.09,'sine',0.07,2200,0.13);}
   else if(current===PETS.rabbit){tone(1200,0.08,'sine',0.04,1500);noiseBurst(0.06,0.05,900,0.12);}
-  else if(current===PETS.hedgehog){noiseBurst(0.22,0.09,3200);tone(900,0.1,'sine',0.04,700,0.24);}
+  else if(current===PETS.hedgehog){noiseBurst(0.14,0.025,1800);noiseBurst(0.14,0.025,1800,0.18);tone(1350,0.12,'sine',0.05,1750,0.36);tone(1500,0.1,'sine',0.04,1900,0.52);}
   else if(current===PETS.goldfish){tone(600,0.14,'sine',0.05,950);tone(700,0.14,'sine',0.045,1050,0.22);}
-  else if(current===PETS.beetle){noiseBurst(0.3,0.1,600);noiseBurst(0.24,0.08,500,0.32);}
+  else if(current===PETS.beetle){tone(420,0.09,'triangle',0.05,300);tone(460,0.09,'triangle',0.045,320,0.16);tone(520,0.11,'triangle',0.04,380,0.32);}
   else{tone(1900,0.12,'sine',0.08,2600);tone(2200,0.12,'sine',0.08,2900,0.15);tone(1900,0.16,'sine',0.07,1500,0.3);}
 }
 function actionSound(a){
