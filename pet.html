@@ -1028,6 +1028,8 @@ function buildBeetle(v){
   return {group:g,parts:parts,scale:0.88};
 }
 function clearScene(){
+  clearActionFx();
+  if(pet&&pet.parts.companions)pet.parts.companions.forEach(function(cg){scene.remove(cg);});
   [roomGroup,cageGroup,parkGroup].forEach(function(g){if(g)scene.remove(g);});
   parkGroup=null;
   roomGroup=cageGroup=null;
@@ -1059,8 +1061,7 @@ function buildSceneAndPet(key){
   else if(key==='beetle')pet.group.position.set(0,1.35,0.3);
   else pet.group.position.set(0,0,0.6);
   pet.group.rotation.y=0.5;
-  camDist=(current.home==='room'?12.5:11.5)*(window.innerWidth<window.innerHeight?1.25:1);
-  camTarget.set(0,current.home==='room'?1.4:2.2,0);
+  resetCameraDefault(); // ペット選択時は必ず起動時のデフォルト位置から
   anim.mode='idle';
 }
 function pushScreen(name){
@@ -1121,9 +1122,10 @@ document.getElementById('randomBtn').onclick=function(){
 };
 document.getElementById('startBtn').onclick=function(){
   setupMode=false;
+  clearActionFx();
   pushScreen('care');
   chosenName=document.getElementById('nameInput').value.trim()||PETS[setupKey].name;
-  camTarget.y=current.home==='room'?1.4:2.2;
+  resetCameraDefault();
   stats=Object.assign({},current.stats);
   affection=12;dayCount=1;
   document.getElementById('setup').style.display='none';
@@ -1206,6 +1208,7 @@ function finishAction(a){
   if(a.energyCost)stats.energy=Math.max(4,stats.energy-a.energyCost);
   affection=Math.min(100,affection+(chosenPersonality.id==='amaenbo'?4.6:3.2));
   say(a.msg);actionSound(a);
+  if(pet)fxHeartsBurst(pet.group.position.clone());
   showFact(a.fact);
   renderStats();updateSub();
 }
@@ -1309,7 +1312,14 @@ var PETS={
 // ===== アニメーション =====
 var pet=null,current=null,stats={hunger:80,thirst:80,energy:80,happy:80,clean:80},affection=12,dayCount=1;
 var anim={mode:'idle',t:0,phase:0,action:null,from:null,to:null};
-var camAngle=0.55,camPitch=0.42,camDist=13,camTarget=new THREE.Vector3(0,1.6,0);
+var CAM_DEFAULT={angle:0.55,pitch:0.42};
+var camAngle=CAM_DEFAULT.angle,camPitch=CAM_DEFAULT.pitch,camDist=13,camTarget=new THREE.Vector3(0,1.6,0);
+function resetCameraDefault(){
+  camAngle=CAM_DEFAULT.angle;camPitch=CAM_DEFAULT.pitch;
+  var home=current?current.home:null;
+  camDist=(home==='room'?12.5:11.5)*(window.innerWidth<window.innerHeight?1.25:1);
+  camTarget.set(0,home==='room'?1.4:2.2,0);
+}
 var splashes=[];
 function animatePet(){
   if(!pet)return;
@@ -1500,12 +1510,13 @@ function animatePet(){
       roomGroup.visible=false;cageGroup.visible=true;
       g.position.set(0,3.32,-0.9);g.rotation.set(0,0.5,0);
       if(p.wingL){p.wingL.rotation.x=0;p.wingR.rotation.x=0;}
-      camDist=(window.innerWidth<window.innerHeight?14.4:11.5);
+      resetCameraDefault();
       finishAction(anim.action);anim.mode='idle';
     }
   }
   else if(anim.mode==='act'){
     anim.t+=0.0030;var a=anim.action;
+    updateActionFx(a,g,t);
     if(a.id==='food'&&current===PETS.goldfish){
       if(frame%9===0)spawnPellet(g.position);
       g.position.y=anim.to.y+Math.sin(t*1.8)*0.22; // 水面近くで待つ
@@ -1531,7 +1542,7 @@ function animatePet(){
     }else if(a.bath){
       g.position.y=anim.to.y+Math.abs(Math.sin(t*4.5))*0.16;
       if(p.wingL){var fl3=Math.sin(t*8)*0.9;p.wingL.rotation.x=fl3;p.wingR.rotation.x=-fl3;}
-      if(frame%16===0)spawnSplash(g.position);
+      if(frame%5===0){spawnSplash(g.position);spawnSplash(g.position);}
     }else if(a.id==='play'){
       g.position.y=anim.to.y+Math.abs(Math.sin(t*3.4))*0.34;
       g.rotation.y+=0.09;
@@ -1572,6 +1583,7 @@ function animatePet(){
       if(p.wingL){p.wingL.rotation.x=0;p.wingR.rotation.x=0;}
       if(a.cheeks&&p.cheekL){p.cheekL.scale.set(1,1,1);p.cheekR.scale.set(1,1,1);}
       if(handMesh)handMesh.visible=false;
+      clearFxProp();
       g.rotation.z=0;
       finishAction(a);anim.mode='idle';
     }
@@ -1615,16 +1627,224 @@ function buildHand(){
 // 水しぶき
 var splashes=[];
 function spawnSplash(pos){
-  var m=ball(0.07,0xa8d8f8,pos.x+(Math.random()-0.5)*0.9,pos.y+0.5,pos.z+(Math.random()-0.5)*0.9,scene);
+  var m=ball(0.13,0x7ec8f8,pos.x+(Math.random()-0.5)*1.5,pos.y+0.55,pos.z+(Math.random()-0.5)*1.5,scene);
   m.castShadow=false;
-  splashes.push({m:m,vy:0.09+Math.random()*0.07,life:26});
+  splashes.push({m:m,vx:(Math.random()-0.5)*0.05,vz:(Math.random()-0.5)*0.05,vy:0.13+Math.random()*0.1,life:36});
 }
 function updateSplashes(){
   for(var i=splashes.length-1;i>=0;i--){
-    var s=splashes[i];s.m.position.y+=s.vy;s.vy-=0.012;
+    var s=splashes[i];s.m.position.y+=s.vy;s.m.position.x+=s.vx||0;s.m.position.z+=s.vz||0;s.vy-=0.012;
     if(--s.life<=0){scene.remove(s.m);splashes.splice(i,1);}
   }
 }
+
+// ===== お世話アクションの演出（小道具＋粒子） =====
+var fxParts=[],fxProp=null,fxPropKind=null;
+var fxTexCache={};
+function fxTextTexture(text){
+  if(fxTexCache[text])return fxTexCache[text];
+  var c=document.createElement('canvas');c.width=c.height=128;
+  var x=c.getContext('2d');x.font='900 88px sans-serif';x.textAlign='center';x.textBaseline='middle';
+  x.lineWidth=10;x.strokeStyle='rgba(255,255,255,0.95)';x.strokeText(text,64,68);
+  x.fillStyle=(text==='♪'||text==='♫')?'#e91e8c':text==='Z'?'#5a7bd5':'#222222';
+  x.fillText(text,64,68);
+  var tex=new THREE.CanvasTexture(c);fxTexCache[text]=tex;return tex;
+}
+function spawnFx(kind,pos,vel,life,size){
+  var m,opacity=0.9;
+  if(kind==='heart'||kind==='note'||kind==='note2'||kind==='zzz'){
+    var text=kind==='heart'?'💗':kind==='note'?'♪':kind==='note2'?'♫':'Z';
+    m=new THREE.Sprite(new THREE.SpriteMaterial({map:fxTextTexture(text),transparent:true,depthWrite:false}));
+    m.scale.set(size||0.55,size||0.55,1);
+  }else if(kind==='ring'){
+    m=new THREE.Mesh(new THREE.TorusGeometry(0.5,0.045,8,32),
+      new THREE.MeshBasicMaterial({color:0x7ec8f8,transparent:true,opacity:0.85}));
+    m.rotation.x=Math.PI/2;
+  }else{
+    var conf={mist:[0xd8f0ff,0.6],drop:[0x6ec3f7,0.85],spark:[0xffd93d,0.95],
+      bubble:[0xbfe8ff,0.68],crumb:[0xc86a3a,0.95],puff:[0xffffff,0.5]}[kind]||[0xffffff,0.8];
+    opacity=conf[1];
+    m=new THREE.Mesh(new THREE.SphereGeometry(size||0.09,12,10),
+      new THREE.MeshBasicMaterial({color:conf[0],transparent:true,opacity:opacity,depthWrite:false}));
+  }
+  m.position.copy(pos);scene.add(m);
+  fxParts.push({m:m,vx:vel?vel.x:0,vy:vel?vel.y:0,vz:vel?vel.z:0,
+    life:life||50,maxLife:life||50,kind:kind,opacity:opacity,
+    baseScale:m.scale.x,grow:kind==='mist'?2.6:kind==='ring'?2.2:kind==='bubble'?1.5:1});
+}
+function updateFx(){
+  for(var i=fxParts.length-1;i>=0;i--){
+    var f=fxParts[i];f.life--;
+    f.m.position.x+=f.vx;f.m.position.y+=f.vy;f.m.position.z+=f.vz;
+    if(f.kind==='drop')f.vy-=0.008;
+    if(f.kind==='mist'){f.vx*=0.94;f.vy*=0.94;f.vz*=0.94;}
+    var k=1-f.life/f.maxLife;
+    var sc=f.baseScale*(1+(f.grow-1)*k);
+    if(f.kind==='ring')f.m.scale.set(sc,sc,1);
+    else if(f.m.isSprite)f.m.scale.set(sc,sc,1);
+    else f.m.scale.setScalar(sc);
+    if(f.m.material)f.m.material.opacity=f.opacity*Math.min(1,f.life/14);
+    if(f.life<=0){scene.remove(f.m);if(f.m.material)f.m.material.dispose();fxParts.splice(i,1);}
+  }
+}
+function clearFxProp(){
+  if(fxProp)scene.remove(fxProp);
+  fxProp=null;fxPropKind=null;
+}
+// シーン切替時に手を含む全アクション小道具・粒子を必ず消す
+function clearActionFx(){
+  clearFxProp();
+  fxParts.forEach(function(f){scene.remove(f.m);if(f.m.material)f.m.material.dispose();});fxParts=[];
+  if(handMesh)handMesh.visible=false;
+  splashes.forEach(function(sp){scene.remove(sp.m);});splashes=[];
+  pellets.forEach(function(pl){scene.remove(pl.m);});pellets=[];
+  anim.mode='idle';anim.action=null;anim.t=0;
+}
+function makeProp(kind){
+  if(fxPropKind===kind&&fxProp)return fxProp;
+  clearFxProp();fxPropKind=kind;
+  var g=new THREE.Group();fxProp=g;scene.add(g);
+  if(kind==='brush'){
+    var handle=cyl(0.09,0.11,1.15,0xb5763a,0,0.55,0,g);handle.rotation.z=0.5;
+    box(0.95,0.22,0.5,0xe8843a,0.28,0,0,g);
+    for(var i=0;i<7;i++)box(0.09,0.3,0.42,0xfff3d6,-0.08+i*0.12,-0.24,0,g);
+  }else if(kind==='spray'){
+    cyl(0.34,0.38,1.05,0x7ec8f8,0,0,0,g);                 // ボトル
+    cyl(0.13,0.13,0.34,0xffffff,0,0.68,0,g);               // 首
+    box(0.72,0.2,0.24,0x3a7bd5,-0.24,0.92,0,g);            // ノズル（-x向きに噴く）
+    var trig=box(0.14,0.55,0.16,0x3a7bd5,0.28,0.62,0,g);trig.rotation.z=0.45; // レバー
+    ball(0.3,0xbfe8ff,0,-0.18,0,g,1,1.25,1);               // 中の水
+  }else if(kind==='broom'){
+    var stick=cyl(0.06,0.06,2.3,0xb5763a,0,1.05,0,g);stick.rotation.z=0.42;
+    box(0.85,0.5,0.3,0xf2c14e,-0.48,-0.18,0,g);
+    for(var j=0;j<6;j++)box(0.1,0.42,0.26,0xe8a83a,-0.8+j*0.13,-0.55,0,g);
+  }else if(kind==='ball'){
+    ball(0.56,current===PETS.cat?0xff5c8a:0xffd93d,0,0,0,g);
+    var band=new THREE.Mesh(new THREE.TorusGeometry(0.56,0.07,8,28),mat(0xffffff,0.6));
+    g.add(band);
+  }else if(kind==='food'){
+    cyl(0.62,0.42,0.34,0xe8843a,0,0.17,0,g);               // お皿
+    ball(0.45,0x9a5a30,0,0.42,0,g,1,0.55,1);               // ごはんの山
+    for(var k2=0;k2<6;k2++)ball(0.11,0xc86a3a,(Math.random()-0.5)*0.6,0.58,(Math.random()-0.5)*0.6,g);
+  }else if(kind==='jelly'){
+    cyl(0.5,0.38,0.3,0xffffff,0,0.15,0,g);
+    ball(0.42,0xf7a8c4,0,0.42,0,g,1,0.62,1);               // 昆虫ゼリー
+    ball(0.14,0xffffff,-0.14,0.62,0.14,g,1,0.5,1);
+  }else if(kind==='seed'){
+    cyl(0.45,0.3,0.26,0x7ec8f8,0,0.13,0,g);
+    ball(0.34,0xf2d38a,0,0.34,0,g,1,0.5,1);
+  }
+  return g;
+}
+function fxForward(g){return new THREE.Vector3(Math.cos(g.rotation.y),0,-Math.sin(g.rotation.y));}
+function updateActionFx(a,g,t){
+  var pos=g.position.clone();
+  var fwd=fxForward(g);
+  var front=pos.clone().add(fwd.clone().multiplyScalar(1.35));
+  var tall=current.home==='room'?1.55:1.05;
+  if(a.id==='food'&&current!==PETS.goldfish){
+    var prop=makeProp(current===PETS.beetle?'jelly':current===PETS.bird?'seed':'food');
+    prop.position.set(front.x,pos.y+(current===PETS.bird?-0.55:0),front.z);
+    prop.rotation.y=g.rotation.y;
+    if(frame%7===0)spawnFx('crumb',front.clone().add(new THREE.Vector3(0,0.75,0)),
+      new THREE.Vector3((Math.random()-0.5)*0.03,0.045,(Math.random()-0.5)*0.03),34,0.07);
+    if(frame%26===0)spawnFx('heart',pos.clone().add(new THREE.Vector3(0,tall+0.5,0)),
+      new THREE.Vector3(0,0.022,0),55,0.5);
+  }else if(a.id==='water'&&current===PETS.beetle){
+    // 霧吹き：ボトルが見えて、霧がケースへ噴く
+    var bottle=makeProp('spray');
+    var bp=pos.clone().add(new THREE.Vector3(2.15,2.35,1.15));
+    bottle.position.copy(bp);
+    bottle.rotation.z=-0.5+Math.sin(t*2.2)*0.1;
+    bottle.rotation.y=0.5;
+    var nozzle=bp.clone().add(new THREE.Vector3(-0.75,0.75,0));
+    if(frame%2===0){
+      for(var i=0;i<4;i++){
+        var target=pos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.6,0.25,(Math.random()-0.5)*2.0));
+        var vel=target.sub(nozzle).multiplyScalar(0.045);
+        spawnFx('mist',nozzle.clone(),vel,48,0.22+Math.random()*0.16);
+      }
+    }
+    if(frame%9===0)spawnFx('drop',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.4,1.5,(Math.random()-0.5)*1.8)),
+      new THREE.Vector3(0,-0.01,0),40,0.07);
+  }else if(a.id==='water'&&current===PETS.goldfish){
+    if(frame%5===0)spawnFx('bubble',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*3.4,-0.7,(Math.random()-0.5)*2.2)),
+      new THREE.Vector3(0,0.035,0),70,0.1+Math.random()*0.1);
+    if(frame%24===0)spawnFx('ring',new THREE.Vector3(pos.x,4.35,pos.z),null,55,1);
+    if(frame%18===0)spawnFx('spark',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*3,0.6,(Math.random()-0.5)*2)),
+      new THREE.Vector3(0,0.02,0),40,0.09);
+  }else if(a.id==='water'){
+    if(frame%6===0)spawnFx('drop',front.clone().add(new THREE.Vector3((Math.random()-0.5)*0.7,1.25,(Math.random()-0.5)*0.7)),
+      new THREE.Vector3(0,-0.02,0),36,0.08);
+    if(frame%30===0)spawnFx('ring',front.clone().add(new THREE.Vector3(0,0.32,0)),null,44,0.7);
+  }else if(a.id==='brush'&&current!==PETS.goldfish){
+    var brush=makeProp('brush');
+    var stroke=Math.sin(t*2.6);
+    brush.position.copy(pos).add(fwd.clone().multiplyScalar(stroke*0.55));
+    brush.position.y=pos.y+tall+0.18+Math.abs(Math.cos(t*2.6))*0.12;
+    brush.rotation.y=-g.rotation.y;
+    brush.rotation.z=stroke*0.22;
+    if(frame%12===0)spawnFx('spark',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*1.2,tall+0.25,(Math.random()-0.5)*1.2)),
+      new THREE.Vector3(0,0.025,0),42,0.09);
+    if(frame%20===0)spawnFx('puff',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*1.4,tall+0.1,(Math.random()-0.5)*1.4)),
+      new THREE.Vector3(0.012,0.02,0),48,0.16);
+  }else if(a.id==='brush'){ // 金魚の水草手入れ
+    if(frame%8===0)spawnFx('bubble',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*3,-0.5,(Math.random()-0.5)*2)),
+      new THREE.Vector3(0,0.03,0),60,0.09);
+    if(frame%16===0)spawnFx('spark',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.6,0.5,(Math.random()-0.5)*1.8)),
+      new THREE.Vector3(0,0.02,0),40,0.09);
+  }else if(a.id==='clean'||a.id==='litter'){
+    var broom=makeProp('broom');
+    var side=new THREE.Vector3(-fwd.z,0,fwd.x);
+    broom.position.copy(pos).add(side.multiplyScalar(1.5)).add(fwd.clone().multiplyScalar(Math.sin(t*3)*0.55));
+    broom.position.y=pos.y+0.75;
+    broom.rotation.z=Math.sin(t*3)*0.3;
+    if(frame%9===0)spawnFx('spark',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*3.2,0.7+Math.random()*0.8,(Math.random()-0.5)*3.2)),
+      new THREE.Vector3(0,0.03,0),46,0.1);
+    if(frame%14===0)spawnFx('puff',broom.position.clone().add(new THREE.Vector3(0,-0.55,0)),
+      new THREE.Vector3((Math.random()-0.5)*0.03,0.025,(Math.random()-0.5)*0.03),40,0.18);
+  }else if(a.id==='play'&&current!==PETS.goldfish&&current!==PETS.beetle){
+    var ballProp=makeProp('ball');
+    // ペットの陰に隠れないよう手前（カメラ側）で大きく跳ねる
+    ballProp.position.set(pos.x+Math.sin(t*1.7)*1.15,
+      pos.y+0.56+Math.abs(Math.sin(t*3.4))*1.05,
+      pos.z+1.85);
+    ballProp.rotation.z-=0.16;ballProp.rotation.x+=0.07;
+    if(frame%22===0)spawnFx('heart',pos.clone().add(new THREE.Vector3(0,tall+0.55,0)),
+      new THREE.Vector3(0,0.024,0),52,0.5);
+  }else if(a.id==='play'){ // 金魚の泡あそび／昆虫の木のぼり
+    if(frame%6===0)spawnFx(current===PETS.goldfish?'bubble':'spark',
+      pos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.4,current===PETS.goldfish?-0.4:0.8,(Math.random()-0.5)*2)),
+      new THREE.Vector3(0,0.035,0),58,0.1);
+    if(frame%26===0)spawnFx('heart',pos.clone().add(new THREE.Vector3(0,tall+0.5,0)),
+      new THREE.Vector3(0,0.022,0),52,0.5);
+  }else if(a.id==='hand'){
+    if(frame%16===0)spawnFx('heart',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*1.2,tall+0.7,(Math.random()-0.5)*1.2)),
+      new THREE.Vector3(0,0.026,0),58,0.55);
+  }else if(a.id==='sleep'){
+    if(frame%42===0)spawnFx('zzz',pos.clone().add(new THREE.Vector3(0.45,tall+0.45,0)),
+      new THREE.Vector3(0.012,0.026,0),95,0.62);
+  }else if(a.id==='talk'){
+    if(frame%11===0)spawnFx(current===PETS.goldfish?'heart':(Math.floor(frame/11)%2?'note':'note2'),
+      pos.clone().add(new THREE.Vector3((Math.random()-0.5)*1.6,tall+0.65,(Math.random()-0.5)*1.2)),
+      new THREE.Vector3((Math.random()-0.5)*0.015,0.034,0),64,1.0);
+  }else if(a.bath){
+    if(frame%3===0)spawnFx('bubble',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*1.9,0.5+Math.random()*0.7,(Math.random()-0.5)*1.9)),
+      new THREE.Vector3(0,0.045,0),52,0.17+Math.random()*0.12);
+    if(frame%5===0)spawnFx('drop',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.1,1.45,(Math.random()-0.5)*2.1)),
+      new THREE.Vector3(0,-0.02,0),38,0.13);
+    if(frame%16===0)spawnFx('ring',pos.clone().add(new THREE.Vector3(0,0.18,0)),null,46,1.15);
+  }else if(a.wheel){
+    if(frame%10===0)spawnFx('spark',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*2.2,0.9,(Math.random()-0.5)*1.4)),
+      new THREE.Vector3(-0.035,0.012,0),34,0.08);
+  }
+}
+function fxHeartsBurst(pos){
+  for(var i=0;i<7;i++)
+    spawnFx('heart',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*1.8,1.3+Math.random()*0.7,(Math.random()-0.5)*1.8)),
+      new THREE.Vector3((Math.random()-0.5)*0.02,0.03+Math.random()*0.02,(Math.random()-0.5)*0.02),66,0.55);
+}
+
 // 状態の自然減少とおねだり
 var decayT=0;
 function updateNeeds(){
@@ -1653,13 +1873,30 @@ function updateNeeds(){
 var AC=null,bgmMode=0,bgmTimer=null,bgmStep=0; // 0ほのぼの 1げんき 2なし
 var BGM_LABELS=['🎵 ほのぼの','🎵 げんき','🔇 BGMなし'];
 function audioInit(){
+  if(document.hidden)return; // バックグラウンドでは音を出さない
   if(AC){if(AC.state==='suspended')AC.resume();return;}
   try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}
   if(AC)startBgm();
 }
 document.addEventListener('pointerdown',audioInit,{once:false});
+// バックグラウンドに行ったらBGMも効果音も止める／戻ったら再開
+function stopAudioForBackground(){
+  clearInterval(bgmTimer);bgmTimer=null;
+  if(AC&&AC.state==='running')AC.suspend();
+}
+function resumeAudioFromBackground(){
+  if(document.hidden||!AC)return;
+  if(AC.state==='suspended')AC.resume();
+  startBgm(); // ミュート（bgmMode===2）なら startBgm 内で何もしない
+}
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden)stopAudioForBackground();
+  else resumeAudioFromBackground();
+});
+window.addEventListener('pagehide',stopAudioForBackground);
+window.addEventListener('pageshow',resumeAudioFromBackground);
 function tone(freq,dur,type,vol,slideTo,delay){
-  if(!AC)return;
+  if(!AC||document.hidden)return;
   var t0=AC.currentTime+(delay||0);
   var o=AC.createOscillator(),g=AC.createGain();
   o.type=type||'sine';o.frequency.setValueAtTime(freq,t0);
@@ -1671,7 +1908,7 @@ function tone(freq,dur,type,vol,slideTo,delay){
   o.start(t0);o.stop(t0+dur+0.05);
 }
 function noiseBurst(dur,vol,filterFreq,delay){
-  if(!AC)return;
+  if(!AC||document.hidden)return;
   var t0=AC.currentTime+(delay||0);
   var len=Math.floor(AC.sampleRate*dur);
   var buf=AC.createBuffer(1,len,AC.sampleRate);
@@ -1823,18 +2060,35 @@ function updateBubblePos(){
 var frame=0;
 function loop(){
   frame++;
-  animatePet();updateSplashes();updatePellets();updateNeeds();updateCamera();updateBubblePos();
+  animatePet();updateSplashes();updatePellets();updateFx();updateNeeds();updateCamera();updateBubblePos();
   renderer.render(scene,camera);
   requestAnimationFrame(loop);
 }
 loop();
+window.PETGAME={
+  cam:function(){return {angle:camAngle,pitch:camPitch,dist:camDist,
+    target:[camTarget.x,camTarget.y,camTarget.z]};},
+  audio:function(){return {state:AC?AC.state:null,bgmTimer:!!bgmTimer,bgmMode:bgmMode,hidden:document.hidden};},
+  fx:function(){return {parts:fxParts.length,prop:fxPropKind,mode:anim.mode,
+    action:anim.action?anim.action.id:null,hand:!!(handMesh&&handMesh.visible),splashes:splashes.length,pellets:pellets.length};},
+  select:function(k){startPet(k);},
+  start:function(){document.getElementById('startBtn').click();},
+  act:function(id){var a=current&&current.actions.filter(function(x){return x.id===id;})[0];
+    if(a)doAction(a);return !!a;},
+  forceAct:function(id){var a=current&&current.actions.filter(function(x){return x.id===id;})[0];
+    if(!a||!pet)return false;
+    pet.group.position.set(a.spot[0],a.spot[1],a.spot[2]);
+    anim.mode='act';anim.t=0.35;anim.action=a;
+    anim.from=pet.group.position.clone();anim.to=pet.group.position.clone();
+    return true;}
+};
 var demoPet=new URLSearchParams(location.search).get('pet');
 if(demoPet&&PETS[demoPet]){startPet(demoPet);
   var dv=parseInt(new URLSearchParams(location.search).get('v')||'-1',10);
   if(dv>=0&&VARIANTS[demoPet][dv]){chosenVariant=VARIANTS[demoPet][dv];buildSceneAndPet(demoPet);}if(location.search.indexOf('setup')<0)document.getElementById('startBtn').click();}
 })();
 </script>
-<a href="index.html" style="position:fixed;left:10px;bottom:10px;z-index:99;background:rgba(255,255,255,.92);border-radius:999px;padding:8px 14px;font-size:15px;text-decoration:none;color:#5b3a1e;box-shadow:0 4px 14px rgba(0,0,0,.18)">🏠</a>
-<div style="position:fixed;right:10px;bottom:12px;z-index:99;font-size:11px;color:#8a7a68">製作:Studio KSMRS</div>
+<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;right:12px;top:calc(56px + env(safe-area-inset-top,0px));z-index:99;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.94);display:flex;align-items:center;justify-content:center;font-size:23px;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,.16)">🏠</a>
+<div style="position:fixed;left:14px;top:calc(160px + env(safe-area-inset-top,0px));z-index:99;font-size:11px;font-weight:bold;color:#8a7a68;background:rgba(255,255,255,.72);border-radius:999px;padding:3px 9px;pointer-events:none">製作:Studio KSMRS</div>
 </body>
 </html>
