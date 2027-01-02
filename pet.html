@@ -87,7 +87,7 @@
     <button class="pet-card" data-pet="rabbit"><div class="emoji">🐰</div><h2>うさぎ</h2><span>室内でぴょんぴょん<br>牧草が主食</span></button>
     <button class="pet-card" data-pet="hedgehog"><div class="emoji">🦔</div><h2>ハリネズミ</h2><span>ケージで暮らす夜行性<br>針と丸まりが自慢</span></button>
     <button class="pet-card" data-pet="goldfish"><div class="emoji">🐠</div><h2>魚</h2><span>水槽でゆらゆら<br>水の管理が大事</span></button>
-    <button class="pet-card" data-pet="beetle"><div class="emoji"><svg width="64" height="64" viewBox="0 0 64 64"><ellipse cx="32" cy="40" rx="15" ry="17" fill="#6a3a22"/><path d="M32 24v32" stroke="#3f2113" stroke-width="2.5"/><ellipse cx="32" cy="22" rx="9" ry="7" fill="#54301d"/><path d="M32 18C32 10 36 6 42 4M42 4l5-2M42 4l1 6" stroke="#3f2113" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M20 34l-9 5M20 44l-10 1M21 52l-8 6M44 34l9 5M44 44l10 1M43 52l8 6" stroke="#3f2113" stroke-width="3" stroke-linecap="round"/></svg></div><h2>昆虫</h2><span>飼育ケースで暮らす<br>昆虫ゼリーが好物</span></button>
+    <button class="pet-card" data-pet="beetle"><div class="emoji"><svg width="64" height="64" viewBox="0 0 64 64"><ellipse cx="32" cy="40" rx="15" ry="17" fill="#6a3a22"/><path d="M32 24v32" stroke="#3f2113" stroke-width="2.5"/><ellipse cx="32" cy="22" rx="9" ry="7" fill="#54301d"/><path d="M32 18C32 10 36 6 42 4M42 4l5-2M42 4l1 6" stroke="#3f2113" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M20 34l-9 5M20 44l-10 1M21 52l-8 6M44 34l9 5M44 44l10 1M43 52l8 6" stroke="#3f2113" stroke-width="3" stroke-linecap="round"/></svg></div><h2>昆虫</h2><span>飼育ケースで暮らす<br>木のぼりと手乗りが楽しみ</span></button>
   </div>
   <div id="credit">製作:Studio KSMRS</div>
 </div>
@@ -217,10 +217,10 @@ function buildRoom(){
 }
 function buildCatExtras(){
   // キャットタワー
-  cyl(0.22,0.22,3.4,0xc9a87a,6.2,1.7,-1.6,roomGroup);
-  cyl(0.95,0.95,0.22,0xe8d3ae,6.2,3.45,-1.6,roomGroup);
-  cyl(0.8,0.8,0.2,0xe8d3ae,6.2,2.1,-1.6,roomGroup);
-  box(1.5,0.25,1.5,0xb8895a,6.2,0.13,-1.6,roomGroup);
+  cyl(0.22,0.22,2.95,0xc9a87a,4.9,1.48,-1.6,roomGroup);
+  cyl(0.95,0.95,0.22,0xe8d3ae,4.9,2.95,-1.6,roomGroup);
+  cyl(0.8,0.8,0.2,0xe8d3ae,4.9,1.8,-1.6,roomGroup);
+  box(1.5,0.25,1.5,0xb8895a,4.9,0.13,-1.6,roomGroup);
   // トイレ
   box(1.9,0.42,1.5,0x9db8d2,-5.6,0.21,-3.6,roomGroup);
   box(1.7,0.16,1.3,0xe8e0cc,-5.6,0.44,-3.6,roomGroup);
@@ -693,7 +693,7 @@ var PERSONALITIES=[
   {id:'amaenbo',label:'💗 甘えん坊',desc:'なつきやすい。かまってほしい気持ちが強い'},
   {id:'active',label:'⚡ 活発',desc:'よく動き回る。遊びが大好き'},
   {id:'ottori',label:'🌿 おっとり',desc:'マイペース。状態の減りがゆっくり'},
-  {id:'kuishinbo',label:'🍖 食いしん坊',desc:'ごはんが何より好き。おなかが減りやすい'}
+  {id:'kuishinbo',label:'🍽 食いしん坊',desc:'ごはんが何より好き。おなかが減りやすい'}
 ];
 var chosenVariant=null,chosenPersonality=PERSONALITIES[0],chosenName='';
 
@@ -1139,24 +1139,24 @@ document.getElementById('startBtn').onclick=function(){
   document.getElementById('ui').style.display='block';
   document.getElementById('petName').textContent=chosenName+'（'+chosenVariant.breed+'）';
   updateSub();renderStats();renderActions();
-  say(current.voice+' '+chosenName+'だよ。よろしくね！');
-  showFact(setupKey==='dog'?'犬は社会性が高く、人と一緒にいる時間が何よりのご褒美だよ':
+  say(voiceText()+' '+chosenName+'だよ。よろしくね！');
+  showFact(startFact()||(setupKey==='dog'?'犬は社会性が高く、人と一緒にいる時間が何よりのご褒美だよ':
            setupKey==='cat'?'猫は単独行動の動物。自分のペースを尊重すると信頼してくれるよ':
            setupKey==='hamster'?'ハムスターは夜行性。昼間はそっと見守ってあげよう':
            setupKey==='rabbit'?'うさぎは牧草が主食。部屋んぽで運動させてあげよう':
            setupKey==='hedgehog'?'ハリネズミは夜行性。匂いに慣らしてゆっくり仲良くなろう':
-           setupKey==='goldfish'?'金魚は水の管理が命。えさのあげすぎに注意しよう':
-           setupKey==='beetle'?'カブトムシは夜行性。マットの保湿とゼリー交換を忘れずに':
-           'セキセイインコは群れで暮らす鳥。声をかけてあげると喜ぶよ');
+           'セキセイインコは群れで暮らす鳥。声をかけてあげると喜ぶよ'));
 };
 function updateSub(){
   document.getElementById('petSub').textContent=
     dayCount+'日目 ／ なつき度 '+'❤'.repeat(Math.max(1,Math.round(affection/20)))+' '+Math.floor(affection);
 }
 function renderStats(){
+  var hungerEmoji=current===PETS.dog?'🍖':current===PETS.cat?'🐟':current===PETS.hamster?'🌻':current===PETS.bird?'🌾':current===PETS.rabbit?'🌿':current===PETS.beetle?'🍽':'🍽';
   document.getElementById('stats').innerHTML=STAT_DEFS.map(function(d){
     var v=Math.max(0,Math.min(100,stats[d.id]));
-    return '<div class="stat"><span style="width:74px">'+d.label+'</span>'+
+    var label=d.id==='hunger'?hungerEmoji+' おなか':d.id==='thirst'?(current===PETS.goldfish?'💧 水のようす':current===PETS.beetle?'💧 しめり気':'💧 のど'):d.label;
+    return '<div class="stat"><span style="width:86px">'+label+'</span>'+
       '<span class="bar"><span class="fill" style="display:block;width:'+v+'%;background:'+(v<28?'#e63946':d.color)+'"></span></span></div>';
   }).join('');
 }
@@ -1165,7 +1165,7 @@ function renderActions(){
   boxEl.innerHTML='';
   current.actions.forEach(function(a){
     var b=document.createElement('button');
-    b.className='act';b.textContent=a.label;b.disabled=actionsBusy;
+    b.className='act';b.textContent=actionLabel(a);b.disabled=actionsBusy;
     b.onclick=function(){doAction(a);};
     boxEl.appendChild(b);
   });
@@ -1213,16 +1213,17 @@ function doAction(a){
   anim.from=pet.group.position.clone();
   anim.to=new THREE.Vector3(a.spot[0]*1.15,a.spot[1],a.spot[2]*1.15);
   if(a.fly)anim.mode='fly';
-  say(a.label.replace(/^[^ ]+ /,'')+'！');
+  say(actionLabel(a).replace(/^[^ ]+ /,'')+'！');
 }
 function finishAction(a){
   setActionsBusy(false);idleTimer=420+Math.random()*360;
   stats[a.stat]=Math.min(100,stats[a.stat]+a.amount);
+  if(a.stat2)stats[a.stat2]=Math.min(100,stats[a.stat2]+a.amount2);
   if(a.energyCost)stats.energy=Math.max(4,stats.energy-a.energyCost);
   affection=Math.min(100,affection+(chosenPersonality.id==='amaenbo'?4.6:3.2));
-  say(a.msg);actionSound(a);
+  say(actionMsg(a));actionSound(a);
   if(pet)fxHeartsBurst(pet.group.position.clone());
-  showFact(a.fact);
+  showFact(actionFact(a));
   renderStats();updateSub();
 }
 
@@ -1277,7 +1278,7 @@ var PETS={
       {id:'sleep',label:'💤 ねる',stat:'energy',amount:55,spot:[1.4,4.72,1.1],msg:'止まり木ですやすや…',fact:'鳥は10〜12時間の睡眠が必要。夜は暗く静かにしてあげよう'}
     ]},
   rabbit:{name:'ユキ',species:'うさぎ',home:'room',build:buildRabbit,
-    voice:'ぴょん！',happyVoice:'ぴょんぴょん♪うれしい',
+    voice:'くんくん',happyVoice:'ぴょんぴょん♪うれしい',
     stats:{hunger:76,thirst:80,energy:74,happy:74,clean:86},
     actions:[
       {id:'food',label:'🌿 牧草',stat:'hunger',amount:40,spot:[3.0,0,2.9],msg:'しゃくしゃく、牧草おいしい',fact:'うさぎの主食は牧草（チモシー）。歯の伸びすぎ防止とお腹のために常時食べられるように'},
@@ -1303,7 +1304,7 @@ var PETS={
     stats:{hunger:74,thirst:85,energy:80,happy:74,clean:82},
     actions:[
       {id:'food',label:'🍽 えさ',stat:'hunger',amount:36,spot:[1.6,3.1,0.6],msg:'ぱくぱく、おいしい',fact:'えさは2〜3分で食べきる量を1日1〜2回。あげすぎは水を汚す原因だよ'},
-      {id:'water',label:'💧 水換え',stat:'clean',amount:44,spot:[0,2.6,0],msg:'水がきれいになって気持ちいい',fact:'週1回、1/3程度の水換えが目安。カルキ抜きを忘れずに、水温も合わせて'},
+      {id:'water',label:'💧 水換え',stat:'clean',amount:44,stat2:'thirst',amount2:60,spot:[0,2.6,0],msg:'水がきれいになって気持ちいい',fact:'週1回、1/3程度の水換えが目安。カルキ抜きを忘れずに、水温も合わせて'},
       {id:'play',label:'🫧 泡あそび',stat:'happy',amount:26,spot:[-1.8,2.8,0.4],msg:'泡が楽しい！',fact:'エアレーションは酸素供給と水流づくりに。金魚は水流が強すぎると疲れるよ'},
       {id:'brush',label:'🌿 水草手入れ',stat:'clean',amount:28,spot:[2.2,2.2,-0.8],msg:'水草の陰、落ち着く',fact:'水草は隠れ場所と水質維持に役立つ。枯れた葉は取り除こう'},
       {id:'talk',label:'👀 のぞく',stat:'happy',amount:20,spot:[0,2.9,1.2],msg:'こっち見てる！覚えてくれたかな',fact:'金魚は人の顔や餌の時間を覚える。近づくと寄ってくるようになるよ'},
@@ -1331,6 +1332,109 @@ var BREED_NAMES={
  'ソルト＆ペッパー':'ソル','シナモン':'シナ','アルビノ風':'ユキ',
  '和金（赤）':'キン','更紗（赤白）':'サラ','黒出目金風':'デメ','ベタ（青）':'ベティ','グッピー':'グピ','メダカ':'メダ',
  'カブトムシ':'カブ','クワガタ':'クワ','カマキリ':'カマ','バッタ':'バッタロウ'};
+
+// ===== 種類・品種に合った声／セリフ／説明 =====
+function variantKind(){return chosenVariant&&chosenVariant.kind?chosenVariant.kind:'';}
+function voiceText(){
+  if(current===PETS.beetle){
+    if(variantKind()==='hopper')return 'ギギギ♪';
+    if(variantKind()==='mantis')return 'かさかさ';
+    return 'がさがさ';
+  }
+  if(current===PETS.goldfish&&chosenVariant&&chosenVariant.breed.indexOf('ベタ')===0)return 'ゆらゆら';
+  return current.voice;
+}
+function happyText(){
+  if(current===PETS.beetle){
+    if(variantKind()==='hopper')return 'ギギギ♪元気';
+    if(variantKind()==='mantis')return 'かさかさ♪元気';
+    return 'がさがさ♪元気';
+  }
+  if(current===PETS.goldfish)return 'ゆらゆら♪ごきげん';
+  return current.happyVoice;
+}
+function actionLabel(a){
+  if(current===PETS.beetle&&a.id==='food'){
+    if(variantKind()==='mantis')return '🦗 ごはん';
+    if(variantKind()==='hopper')return '🌿 葉っぱごはん';
+  }
+  if(current===PETS.beetle&&a.id==='play'&&(variantKind()==='mantis'||variantKind()==='hopper'))return '🌿 草のぼり';
+  return a.label;
+}
+function actionMsg(a){
+  if(current===PETS.beetle){
+    if(a.id==='food'&&variantKind()==='mantis')return 'もぐもぐ、おいしい！';
+    if(a.id==='food'&&variantKind()==='hopper')return 'しゃくしゃく、葉っぱおいしい！';
+    if(a.id==='sleep'&&variantKind()==='mantis')return '草かげでじっと休んでる…';
+    if(a.id==='sleep'&&variantKind()==='hopper')return '草かげですやすや…';
+    if(a.id==='sleep'&&variantKind()==='stag')return 'マットに潜ってすやすや…';
+  }
+  if(current===PETS.goldfish&&a.id==='sleep'&&chosenVariant&&chosenVariant.breed==='メダカ')return 'ゆらゆら…おやすみ';
+  return a.msg;
+}
+function actionFact(a){
+  var breed=chosenVariant?chosenVariant.breed:'';
+  if(current===PETS.goldfish){
+    if(a.id==='food'){
+      if(breed==='メダカ')return 'メダカのえさは小さくて食べやすいものを少しずつ。食べ残しは水を汚すのであげすぎ注意だよ';
+      if(breed.indexOf('ベタ')===0)return 'ベタは肉食寄り。専用のえさを少しずつあげよう。食べ残しは水を汚すよ';
+      if(breed==='グッピー')return 'グッピーは小さな口で少しずつ食べるよ。えさは2〜3分で食べきる量が目安だよ';
+      return a.fact;
+    }
+    if(a.id==='play')return '泡や水流はほどほどに。強すぎる水流は魚が疲れてしまうよ';
+    if(a.id==='talk')return '魚はえさの時間や人の動きを覚えることがあるよ。ガラスを強く叩かず、そっとのぞこう';
+    if(a.id==='sleep')return '魚も夜は休むよ。ライトは1日8〜10時間程度にして、暗い時間も作ろう';
+    if(a.id==='brush')return '水草は隠れ場所と水質維持に役立つよ。枯れた葉は取り除こう';
+  }
+  if(current===PETS.beetle){
+    if(a.id==='food'){
+      if(variantKind()==='mantis')return 'カマキリは生きている虫を食べるよ。昆虫ゼリーだけでは育たないので注意しよう';
+      if(variantKind()==='hopper')return 'バッタはイネ科の葉っぱなどが主食だよ。新鮮な葉を入れてあげよう';
+      return a.fact;
+    }
+    if(a.id==='hand'){
+      if(variantKind()==='mantis')return 'カマキリは前足のカマでつかむよ。驚かせないよう、ゆっくり歩かせてあげよう';
+      if(variantKind()==='hopper')return 'バッタは後ろ足で跳ぶよ。足を持たず、ゆっくり歩かせてあげよう';
+      if(variantKind()==='stag')return 'クワガタの大あごにはさまれないよう注意。体を持ち上げず、ゆっくり歩かせてあげよう';
+      return a.fact;
+    }
+    if(a.id==='sleep'){
+      if(variantKind()==='mantis')return 'カマキリは草かげなどでじっと休むよ。昼も夜も様子を見守ろう';
+      if(variantKind()==='hopper')return 'バッタは草かげで休むよ。昼間に活動することが多いよ';
+    }
+    if(a.id==='water'&&variantKind()==='mantis')return '霧吹きは草や葉っぱに軽く。カマキリ本人は濡らしすぎると弱ってしまうよ';
+    if(a.id==='water'&&variantKind()==='hopper')return '葉っぱや草が乾きすぎないよう軽く霧吹き。濡らしすぎはカビの原因だよ';
+    if(a.id==='clean'&&variantKind()==='mantis')return '食べ残しの虫やフンを取り除き、草や枝もきれいにしよう';
+    if(a.id==='clean'&&variantKind()==='hopper')return '食べ残しの葉っぱやフンを取り除き、新鮮な葉と入れ替えよう';
+    if(a.id==='play'&&(variantKind()==='mantis'||variantKind()==='hopper'))return '登れる草や枝があると落ち着くよ。ケースのふたはしっかり閉めよう';
+  }
+  return a.fact;
+}
+function startFact(){
+  var breed=chosenVariant?chosenVariant.breed:'';
+  if(setupKey==='goldfish'){
+    if(breed==='メダカ')return 'メダカは水の管理が大事。えさのあげすぎに注意しよう';
+    if(breed.indexOf('ベタ')===0)return 'ベタは水面で空気を吸うこともある魚。水換えと水温管理を忘れずに';
+    if(breed==='グッピー')return 'グッピーは水温と水質の変化に注意。えさは少しずつあげよう';
+    return '金魚は水の管理が命。えさのあげすぎに注意しよう';
+  }
+  if(setupKey==='beetle'){
+    if(variantKind()==='mantis')return 'カマキリは生きている虫を食べるよ。草かげでじっと待つのが得意だよ';
+    if(variantKind()==='hopper')return 'バッタは葉っぱが主食で、後ろ足で跳ぶよ。鳴く種類もいるよ';
+    if(variantKind()==='stag')return 'クワガタは夜行性。マットの保湿とゼリー交換を忘れずに';
+    return 'カブトムシは夜行性。マットの保湿とゼリー交換を忘れずに';
+  }
+  return null;
+}
+function needText(kind){
+  if(current===PETS.goldfish){
+    return {hunger:'おなかすいた…🍽',thirst:'水をかえてほしいな…💧',energy:'ねむい…💤',happy:'のぞいてほしいな…👀',clean:'水をきれいにして…✨'}[kind];
+  }
+  if(current===PETS.beetle){
+    return {hunger:'おなかすいた…🍽',thirst:'しめり気がほしいな…💧',energy:'ねむい…💤',happy:'ようすを見てほしいな…',clean:'ケースをきれいにして…✨'}[kind];
+  }
+  return {hunger:'おなかすいた…🍽',thirst:'のどかわいた…💧',energy:'ねむい…💤',happy:'かまってほしいな…',clean:'きれいにして…✨'}[kind];
+}
 var nameEdited=false;
 function autoName(){return BREED_NAMES[chosenVariant.breed]||PETS[setupKey].name;}
 function syncAutoName(){if(!nameEdited)document.getElementById('nameInput').value=autoName();}
@@ -1364,14 +1468,14 @@ function cancelIdleBehavior(){
 function startIdleBehavior(kind){
   if(!pet||!current||setupMode)return false;
   var g=pet.group;idleFrom=g.position.clone();idleKind=kind;anim.mode='idleAct';anim.t=0;
-  if(kind==='climb'){var tops=[[6.2,3.62,-1.6],[6.2,2.28,-1.6],[3.6,1.5,-4.2],[-3.4,2.9,-5.0]];
+  if(kind==='climb'){var tops=[[4.9,3.12,-1.6],[4.9,1.97,-1.6],[3.6,1.5,-4.2],[-3.4,2.9,-5.0]];
     var s=tops[Math.floor(Math.random()*tops.length)];idleTo=idleSpot(s[0],s[1],s[2]);idleStay=idleSpot(0,0,1.2);say('高いところ、だいすきにゃ♪');}
   else if(kind==='hide'){idleTo=idleSpot(2.6,0.95,-1.25);idleStay=idleSpot(0,0.95,0.8);say('小屋でひとやすみ…');}
   else if(kind==='bath'){idleTo=idleSpot(2.4,1.35,1.6);idleStay=idleSpot(0,3.32,-0.9);say('水あそび、気持ちいい！');}
   else if(kind==='toy'){idleTo=idleSpot(-1.8,0,2.7);idleStay=idleSpot(0,0,0.8);say('ボールみつけた！');}
   else if(kind==='hop'){idleTo=idleSpot((Math.random()-0.5)*5,0,2.4);idleStay=idleSpot(0,0,0.8);say('ぴょんぴょん♪');}
   else if(kind==='bubbles'){idleTo=idleSpot(-2.4,2.5,-1.0);idleStay=idleSpot(0,2.7,0);say('泡のところ、落ち着く〜');}
-  else if(kind==='log'){idleTo=idleSpot(-1.9,2.35,-0.8);idleStay=idleSpot(0,1.35,0.4);say('木のぼり中…');}
+  else if(kind==='log'){idleTo=idleSpot(-1.9,2.35,-0.8);idleStay=idleSpot(0,1.35,0.4);say(variantKind()==='mantis'?'草かげでまちぶせ…':variantKind()==='hopper'?'草のぼり中…':'木のぼり中…');}
   else{idleKind='nap';idleTo=idleFrom.clone();idleStay=idleFrom.clone();say('お昼寝…💤');}
   return true;
 }
@@ -1393,10 +1497,12 @@ function updateIdleBehavior(t){
   var go=Math.min(1,k/0.32), back=Math.max(0,(k-0.78)/0.22);
   var e1=go*go*(3-2*go), e2=back*back*(3-2*back);
   if(idleKind==='nap'){
-    g.scale.set(pet.scale,pet.scale*0.68,pet.scale);
-    g.position.y=idleFrom.y+Math.sin(t*0.4)*0.025;
-    if(p.head){p.head.rotation.z=-0.42;p.head.rotation.y=0.55;}
-    if(p.eyes)p.eyes.forEach(function(e){e.scale.y=0.12;});
+    var flatNap=current!==PETS.goldfish&&current!==PETS.beetle;
+    g.scale.set(pet.scale,pet.scale*(flatNap?0.68:1),pet.scale);
+    g.position.y=idleFrom.y+Math.sin(t*0.4)*(current===PETS.goldfish?0.06:0.025);
+    if(p.head&&flatNap){p.head.rotation.z=-0.42;p.head.rotation.y=0.55;}
+    if(p.tail&&current===PETS.goldfish)p.tail.rotation.y=Math.sin(t*0.7)*0.3;
+    if(p.eyes&&current!==PETS.goldfish)p.eyes.forEach(function(e){e.scale.y=0.12;});
     if(frame%55===0)spawnFx('zzz',g.position.clone().add(new THREE.Vector3(0.45,1.9,0)),new THREE.Vector3(0.012,0.026,0),95,0.62);
   }else{
     var pos=idleFrom.clone().lerp(idleTo,e1);
@@ -1427,11 +1533,22 @@ function updateIdleBehavior(t){
 function whistleTo(target){
   if(!pet||!current||setupMode||actionsBusy)return false;
   cancelIdleBehavior();audioInit();
-  tone(1560,0.18,'sine',0.11,2090);tone(2090,0.24,'sine',0.11,1560,0.2); // 口笛ピーッ♪
-  spawnFx('note',target.clone().add(new THREE.Vector3(0,1.2,0)),new THREE.Vector3(0,0.03,0),70,0.9);
-  spawnFx('note2',target.clone().add(new THREE.Vector3(0.5,1.55,0)),new THREE.Vector3(0,0.03,0),70,0.75);
+  if(current===PETS.goldfish){ // 魚は口笛ではなく水面とんとん
+    tone(520,0.16,'sine',0.045,300);tone(460,0.18,'sine',0.04,260,0.22);noiseBurst(0.18,0.035,700);
+    spawnFx('bubble',target.clone().add(new THREE.Vector3(0,0.7,0)),new THREE.Vector3(0,0.035,0),70,0.16);
+    spawnFx('bubble',target.clone().add(new THREE.Vector3(0.45,0.45,0)),new THREE.Vector3(0,0.03,0),70,0.12);
+    say('とんとん♪ こっちだよ！');
+  }else if(current===PETS.beetle){ // 昆虫は葉っぱのかさかさ
+    noiseBurst(0.16,0.04,1500);noiseBurst(0.16,0.035,1200,0.2);
+    spawnFx('spark',target.clone().add(new THREE.Vector3(0,1.0,0)),new THREE.Vector3(0,0.03,0),60,0.1);
+    say('かさかさ♪ こっちだよ！');
+  }else{
+    tone(1560,0.18,'sine',0.11,2090);tone(2090,0.24,'sine',0.11,1560,0.2); // 口笛ピーッ♪
+    spawnFx('note',target.clone().add(new THREE.Vector3(0,1.2,0)),new THREE.Vector3(0,0.03,0),70,0.9);
+    spawnFx('note2',target.clone().add(new THREE.Vector3(0.5,1.55,0)),new THREE.Vector3(0,0.03,0),70,0.75);
+    say('ピーッ♪ こっちだよ！');
+  }
   spawnFx('ring',target.clone().add(new THREE.Vector3(0,0.12,0)),null,55,1);
-  say('ピーッ♪ こっちだよ！');
   anim.mode='come';anim.t=0;anim.from=pet.group.position.clone();anim.to=target.clone();
   setActionsBusy(true);idleTimer=600;
   return true;
@@ -1539,7 +1656,7 @@ function animatePet(){
     if(Math.random()<0.005&&(current===PETS.goldfish||current===PETS.beetle||current===PETS.hedgehog)){
       anim.mode='wander';anim.t=0;anim.from=g.position.clone();
       if(current===PETS.goldfish)anim.to=new THREE.Vector3((Math.random()-0.5)*5.2,2.1+Math.random()*1.7,(Math.random()-0.5)*2.8);
-      else if(current===PETS.beetle)anim.to=new THREE.Vector3((Math.random()-0.5)*5.4,1.35,(Math.random()-0.5)*3.0);
+      else if(current===PETS.beetle)anim.to=new THREE.Vector3((Math.random()-0.5)*5.4,0.95,(Math.random()-0.5)*3.0);
       else anim.to=new THREE.Vector3((Math.random()-0.5)*5.4,0.95,(Math.random()-0.5)*3.2);
     }
     if(Math.random()<0.004&&current===PETS.bird){
@@ -1553,7 +1670,7 @@ function animatePet(){
   else if(anim.mode==='come'){
     anim.t+=0.016;var ck=Math.min(1,anim.t);var ce=ck*ck*(3-2*ck);
     g.position.lerpVectors(anim.from,anim.to,ce);
-    var arc=(current===PETS.bird?1.1:current===PETS.goldfish?0.25:0.35);
+    var arc=(current===PETS.bird?1.1:current===PETS.goldfish?0.08:current===PETS.beetle?(variantKind()==='hopper'?0.55:0.12):0.35);
     g.position.y=anim.from.y+(anim.to.y-anim.from.y)*ce+Math.sin(ck*Math.PI)*arc+
       (current===PETS.rabbit?Math.abs(Math.sin(t*3))*0.18:0);
     var cdx=anim.to.x-anim.from.x,cdz=anim.to.z-anim.from.z;
@@ -1562,7 +1679,7 @@ function animatePet(){
     if(p.wingL&&(current===PETS.bird)){var cf=Math.sin(t*7)*0.95;p.wingL.rotation.x=cf;p.wingR.rotation.x=-cf;}
     if(p.tail)p.tail.rotation.y=Math.sin(t*2.2)*0.65;
     if(ck>=1){restorePetPose();g.position.copy(anim.to);anim.mode='idle';setActionsBusy(false);
-      crySound();fxHeartsBurst(g.position.clone());say(current.happyVoice);}
+      crySound();fxHeartsBurst(g.position.clone());say(happyText());}
   }
   else if(anim.mode==='wander'||anim.mode==='go'){
     anim.t+=anim.mode==='go'?0.012:0.014;
@@ -1657,13 +1774,14 @@ function animatePet(){
       if(p.head)p.head.rotation.z=-0.5+Math.sin(t*3.2)*0.22;
       if(a.cheeks&&p.cheekL){var cs=1+Math.min(1,anim.t)*0.55;p.cheekL.scale.set(cs,cs,cs);p.cheekR.scale.set(cs,cs,cs);}
     }else if(a.id==='sleep'){
-      g.scale.set(pet.scale,pet.scale*0.68,pet.scale);
-      g.position.y=anim.to.y+Math.sin(t*0.4)*0.025;
-      if(p.head){p.head.rotation.z=-0.42;p.head.rotation.y=0.55;}
-      if(p.legs)p.legs.forEach(function(leg){leg.rotation.z=1.25;leg.scale.y=0.45;});
-      if(p.tail)p.tail.rotation.y=Math.sin(t*0.5)*0.18;
-      if(p.wingL){p.wingL.rotation.x=0.25;p.wingR.rotation.x=-0.25;}
-      if(p.eyes)p.eyes.forEach(function(e){e.scale.y=0.12;});
+      var flatSleep=current!==PETS.goldfish&&current!==PETS.beetle;
+      g.scale.set(pet.scale,pet.scale*(flatSleep?0.68:1),pet.scale);
+      g.position.y=anim.to.y+Math.sin(t*0.4)*(current===PETS.goldfish?0.06:0.025);
+      if(p.head&&flatSleep){p.head.rotation.z=-0.42;p.head.rotation.y=0.55;}
+      if(p.legs&&flatSleep)p.legs.forEach(function(leg){leg.rotation.z=1.25;leg.scale.y=0.45;});
+      if(p.tail)p.tail.rotation.y=Math.sin(t*(current===PETS.goldfish?0.7:0.5))*(current===PETS.goldfish?0.3:0.18);
+      if(p.wingL&&current===PETS.bird){p.wingL.rotation.x=0.25;p.wingR.rotation.x=-0.25;}
+      if(p.eyes&&current!==PETS.goldfish)p.eyes.forEach(function(e){e.scale.y=0.12;});
       if(frame%80===0)say('💤');
     }else if(a.wheel){
       if(wheelMesh)wheelMesh.rotation.z-=0.24;
@@ -1675,9 +1793,20 @@ function animatePet(){
       if(p.wingL){var fl3=Math.sin(t*8)*0.9;p.wingL.rotation.x=fl3;p.wingR.rotation.x=-fl3;}
       if(frame%5===0){spawnSplash(g.position);spawnSplash(g.position);}
     }else if(a.id==='play'){
-      g.position.y=anim.to.y+Math.abs(Math.sin(t*3.4))*0.34;
-      g.rotation.y+=0.09;
-      if(p.tail)p.tail.rotation.y=Math.sin(t*2.4)*0.7;
+      if(current===PETS.goldfish){ // 泡あそび：ゆっくり泳ぎ回る（跳ね回らない）
+        g.position.x=anim.to.x+Math.sin(t*0.9)*0.55;
+        g.position.y=anim.to.y+Math.sin(t*1.4)*0.22;
+        g.rotation.y=Math.atan2(-Math.cos(t*0.9)*0.35,Math.cos(t*0.9));
+        if(p.tail)p.tail.rotation.y=Math.sin(t*2.6)*0.6;
+      }else if(current===PETS.beetle){ // 木／草のぼり：少しずつ登って揺れる（回転しない）
+        g.position.y=anim.to.y+Math.min(0.55,anim.t*0.8)+Math.sin(t*2.2)*0.04;
+        g.rotation.z=Math.sin(t*1.8)*0.08;
+        if(p.legs)p.legs.forEach(function(leg,i){leg.rotation.z=Math.sin(t*3+i*2.1)*0.3;});
+      }else{
+        g.position.y=anim.to.y+Math.abs(Math.sin(t*3.4))*0.34;
+        g.rotation.y+=0.09;
+        if(p.tail)p.tail.rotation.y=Math.sin(t*2.4)*0.7;
+      }
     }else if(a.id==='walk'){
       g.position.x=anim.to.x+Math.sin(t*1.1)*0.7;
       g.rotation.y=Math.cos(t*1.1)>0?0:Math.PI;
@@ -1702,7 +1831,7 @@ function animatePet(){
     }else if(a.id==='brush'||a.id==='talk'){
       if(p.head)p.head.rotation.z=Math.sin(t*1.4)*0.14;
       if(p.tail)p.tail.rotation.y=Math.sin(t*1.8)*0.55;
-      if(a.id==='talk'&&frame%46===0)say('ピヨピヨ♪');
+      if(a.id==='talk'&&frame%46===0)say(current===PETS.bird?'ピヨピヨ♪':'ぱくぱく♪');
     }else{
       if(p.head)p.head.rotation.z=Math.sin(t*1.6)*0.16;
     }
@@ -1861,6 +1990,22 @@ function makeProp(kind){
     cyl(0.5,0.38,0.3,0xffffff,0,0.15,0,g);
     ball(0.42,0xf7a8c4,0,0.42,0,g,1,0.62,1);               // 昆虫ゼリー
     ball(0.14,0xffffff,-0.14,0.62,0.14,g,1,0.5,1);
+  }else if(kind==='prey'){ // カマキリの生き餌（小さな虫）
+    ball(0.3,0x7a9a4e,0,0.3,0,g,1.6,0.8,0.9);            // 体
+    ball(0.19,0x5d7a38,0.52,0.36,0,g);                     // 頭
+    ball(0.055,0x2b2b2b,0.64,0.44,0.1,g);ball(0.055,0x2b2b2b,0.64,0.44,-0.1,g); // 目
+    ball(0.3,0xd8e8c8,-0.12,0.52,0.16,g,1.5,0.16,0.55).rotation.y=0.35;  // 羽
+    ball(0.3,0xd8e8c8,-0.12,0.52,-0.16,g,1.5,0.16,0.55).rotation.y=-0.35;
+    for(var pl=0;pl<3;pl++)for(var ps=-1;ps<=1;ps+=2){
+      var leg=cyl(0.025,0.025,0.55,0x4a5d2e,0.3-pl*0.3,0.14,ps*0.32,g);
+      leg.rotation.x=ps*0.9;leg.rotation.z=0.35-pl*0.3;}
+    var ant1=cyl(0.018,0.018,0.5,0x4a5d2e,0.78,0.55,0.12,g);ant1.rotation.z=-0.9;ant1.rotation.x=0.4;
+    var ant2=cyl(0.018,0.018,0.5,0x4a5d2e,0.78,0.55,-0.12,g);ant2.rotation.z=-0.9;ant2.rotation.x=-0.4;
+  }else if(kind==='leaf'){ // バッタの葉っぱごはん
+    ball(0.42,0x5da244,-0.15,0.16,0,g,1.7,0.2,0.75).rotation.y=0.25;
+    ball(0.38,0x74bc58,0.28,0.24,0.18,g,1.55,0.2,0.7).rotation.y=-0.55;
+    ball(0.34,0x4c8a38,0.05,0.32,-0.2,g,1.45,0.2,0.65).rotation.y=0.9;
+    var stem=cyl(0.035,0.045,0.85,0x8a6a3a,-0.62,0.12,0.12,g);stem.rotation.z=1.25;stem.rotation.y=0.25;
   }else if(kind==='seed'){
     cyl(0.45,0.3,0.26,0x7ec8f8,0,0.13,0,g);
     ball(0.34,0xf2d38a,0,0.34,0,g,1,0.5,1);
@@ -1874,7 +2019,7 @@ function updateActionFx(a,g,t){
   var front=pos.clone().add(fwd.clone().multiplyScalar(1.35));
   var tall=current.home==='room'?1.55:1.05;
   if(a.id==='food'&&current!==PETS.goldfish){
-    var prop=makeProp(current===PETS.beetle?'jelly':current===PETS.bird?'seed':'food');
+    var prop=makeProp(current===PETS.beetle?(variantKind()==='mantis'?'prey':variantKind()==='hopper'?'leaf':'jelly'):current===PETS.bird?'seed':'food');
     prop.position.set(front.x,pos.y+(current===PETS.bird?-0.55:0),front.z);
     prop.rotation.y=g.rotation.y;
     if(frame%7===0)spawnFx('crumb',front.clone().add(new THREE.Vector3(0,0.75,0)),
@@ -1990,11 +2135,11 @@ function updateNeeds(){
   stats.clean=Math.max(0,stats.clean-0.3*slow);
   renderStats();
   if(anim.mode==='idle'){
-    if(stats.hunger<26)say('おなかすいた…🍖');
-    else if(stats.thirst<26)say('のどかわいた…💧');
-    else if(stats.energy<24)say('ねむい…💤');
-    else if(stats.happy<30)say('かまってほしいな…');
-    else if(Math.random()<0.24)say(current.happyVoice);
+    if(stats.hunger<26)say(needText('hunger'));
+    else if(stats.thirst<26)say(needText('thirst'));
+    else if(stats.energy<24)say(needText('energy'));
+    else if(stats.happy<30)say(needText('happy'));
+    else if(Math.random()<0.24)say(happyText());
   }
   if(decayT%7200===0){dayCount++;updateSub();say(dayCount+'日目！今日もよろしくね');}
 }
@@ -2052,30 +2197,59 @@ function noiseBurst(dur,vol,filterFreq,delay){
 }
 function crySound(){
   if(!current)return;
-  if(current===PETS.dog){tone(520,0.16,'square',0.05,300);tone(560,0.18,'square',0.05,320,0.2);}
-  else if(current===PETS.cat){tone(720,0.42,'sine',0.11,980);tone(980,0.3,'sine',0.09,640,0.34);}
-  else if(current===PETS.hamster){tone(1650,0.09,'sine',0.07,2100);tone(1750,0.09,'sine',0.07,2200,0.13);}
-  else if(current===PETS.rabbit){tone(1200,0.08,'sine',0.04,1500);noiseBurst(0.06,0.05,900,0.12);}
-  else if(current===PETS.hedgehog){noiseBurst(0.14,0.025,1800);noiseBurst(0.14,0.025,1800,0.18);tone(1350,0.12,'sine',0.05,1750,0.36);tone(1500,0.1,'sine',0.04,1900,0.52);}
-  else if(current===PETS.goldfish){tone(600,0.14,'sine',0.05,950);tone(700,0.14,'sine',0.045,1050,0.22);}
-  else if(current===PETS.beetle){tone(420,0.09,'triangle',0.05,300);tone(460,0.09,'triangle',0.045,320,0.16);tone(520,0.11,'triangle',0.04,380,0.32);}
-  else{tone(1900,0.12,'sine',0.08,2600);tone(2200,0.12,'sine',0.08,2900,0.15);tone(1900,0.16,'sine',0.07,1500,0.3);}
+  if(current===PETS.dog){tone(520,0.16,'square',0.05,300);tone(560,0.18,'square',0.05,320,0.2);} // ワンワン
+  else if(current===PETS.cat){tone(720,0.42,'sine',0.11,980);tone(980,0.3,'sine',0.09,640,0.34);} // ニャー
+  else if(current===PETS.bird){tone(1900,0.12,'sine',0.08,2600);tone(2200,0.12,'sine',0.08,2900,0.15);tone(1900,0.16,'sine',0.07,1500,0.3);} // ピヨピヨ（鳥だけ）
+  else if(current===PETS.hamster){tone(900,0.07,'sine',0.03,1050);tone(950,0.07,'sine',0.025,1100,0.11);} // 小さく低めのきゅっ
+  else if(current===PETS.rabbit){noiseBurst(0.09,0.028,700);noiseBurst(0.09,0.024,650,0.14);for(var rb=0;rb<4;rb++)noiseBurst(0.035,0.02,1300,0.32+rb*0.11);} // くんくん鼻＋歯をカチカチ（気持ちいい音。足ダンは警戒の合図なので使わない）
+  else if(current===PETS.hedgehog){noiseBurst(0.14,0.025,1800);noiseBurst(0.14,0.025,1800,0.18);noiseBurst(0.12,0.02,1500,0.36);} // くんくん嗅ぐ音だけ
+  else if(current===PETS.goldfish){tone(480,0.18,'sine',0.035,280);tone(420,0.2,'sine',0.03,240,0.24);noiseBurst(0.22,0.025,650);} // 水のぽこぽこ（鳴かない）
+  else if(current===PETS.beetle){
+    if(variantKind()==='hopper'){for(var i=0;i<6;i++)tone(4200,0.045,'triangle',0.028,3800,i*0.075);} // バッタは鳴く：ギギギ
+    else if(variantKind()==='mantis'){noiseBurst(0.16,0.03,1400);noiseBurst(0.14,0.025,1100,0.2);} // かさかさ
+    else{noiseBurst(0.13,0.04,800);noiseBurst(0.13,0.035,700,0.17);noiseBurst(0.15,0.03,600,0.34);} // がさがさ／コツコツ
+  }
 }
 function actionSound(a){
   if(!AC)return;
-  if(a.id==='food'){for(var i=0;i<5;i++)noiseBurst(0.07,0.14,700,i*0.34);}
-  else if(a.id==='water'){for(var j=0;j<4;j++)tone(900+Math.random()*500,0.09,'sine',0.05,500,j*0.3);}
-  else if(a.id==='play'){tone(1400,0.14,'sine',0.1,2100);tone(1600,0.14,'sine',0.1,2300,0.32);crySound();}
+  var fish=current===PETS.goldfish, insect=current===PETS.beetle;
+  if(a.id==='food'){
+    if(fish){tone(520,0.16,'sine',0.04,300);tone(460,0.18,'sine',0.035,260,0.3);noiseBurst(0.2,0.03,650,0.1);} // 水面ぱくぱく
+    else if(insect){for(var i=0;i<4;i++)noiseBurst(0.08,0.045,900,i*0.36);} // 小さなもぐもぐ
+    else if(current===PETS.bird){for(var i2=0;i2<5;i2++)noiseBurst(0.05,0.06,2200,i2*0.3);} // シードぱりぱり
+    else if(current===PETS.rabbit){for(var i3=0;i3<5;i3++)noiseBurst(0.09,0.05,1100,i3*0.32);} // 牧草しゃくしゃく
+    else if(current===PETS.hamster||current===PETS.hedgehog){for(var i4=0;i4<5;i4++)noiseBurst(0.06,0.07,900,i4*0.3);}
+    else{for(var i5=0;i5<5;i5++)noiseBurst(0.07,0.12,700,i5*0.34);} // 犬・猫かりかり
+  }
+  else if(a.id==='water'){
+    if(fish){for(var j=0;j<5;j++)noiseBurst(0.22,0.05,700,j*0.32);tone(440,0.25,'sine',0.03,260,0.2);} // 水換えの水音
+    else if(insect){for(var j2=0;j2<6;j2++)noiseBurst(0.18,0.045,3200,j2*0.28);} // 霧吹きシュッシュッ
+    else{for(var j3=0;j3<4;j3++)tone(700+Math.random()*250,0.09,'sine',0.035,420,j3*0.3);} // 飲む音
+  }
+  else if(a.id==='play'){
+    if(fish){tone(460,0.2,'sine',0.035,280);noiseBurst(0.25,0.03,650,0.15);} // 泡ぽこぽこ
+    else if(insect)crySound(); // 木のぼりのかさかさ／バッタの鳴き声
+    else if(current===PETS.rabbit){noiseBurst(0.05,0.03,650);noiseBurst(0.05,0.03,650,0.35);noiseBurst(0.05,0.03,650,0.7);} // ぴょんぴょん跳ねる軽い音
+    else{tone(700,0.09,'sine',0.05,520);noiseBurst(0.08,0.05,350,0.14);noiseBurst(0.07,0.04,320,0.42);crySound();} // おもちゃのキュッ＋ボールのはねる音
+  }
   else if(a.id==='brush'||a.id==='hand'){
-    if(current===PETS.cat){for(var k=0;k<8;k++)tone(52,0.16,'sine',0.14,44,k*0.19);}
+    if(current===PETS.cat){for(var k=0;k<8;k++)tone(52,0.16,'sine',0.14,44,k*0.19);} // ごろごろ
+    else if(fish){noiseBurst(0.25,0.03,650);tone(440,0.2,'sine',0.03,270,0.25);} // 水草・のぞくの水音
+    else if(insect)noiseBurst(0.16,0.035,1000); // 手の上を歩くかさかさ
+    else if(current===PETS.dog&&a.id==='brush'){for(var db=0;db<6;db++)noiseBurst(0.14,0.032,1300,db*0.32);noiseBurst(0.14,0.022,600,0.55);noiseBurst(0.14,0.02,550,1.35);} // ブラシの音＋小さな鼻息（気持ちいい場面なので吠えない）
+    else if(current===PETS.rabbit){noiseBurst(0.09,0.026,700);for(var rt=0;rt<6;rt++)noiseBurst(0.035,0.02,1300,0.22+rt*0.13);} // くんくん＋歯カチカチ（気持ちいい）
     else crySound();
   }
-  else if(a.id==='sleep'){tone(392,0.7,'sine',0.05,330);tone(330,0.9,'sine',0.045,262,0.65);}
-  else if(a.wheel){for(var w=0;w<6;w++)tone(2400,0.06,'sine',0.025,2600,w*0.42);}
-  else if(a.bath){for(var b=0;b<7;b++)noiseBurst(0.16,0.09,2600,b*0.3);crySound();}
-  else if(a.fly){for(var f=0;f<9;f++)noiseBurst(0.11,0.07,900,f*0.36);crySound();}
-  else if(a.id==='walk'){crySound();for(var s2=0;s2<6;s2++)noiseBurst(0.05,0.05,500,s2*0.5);}
-  else if(a.id==='talk'){crySound();setTimeout(crySound,650);}
+  else if(a.id==='sleep'){tone(392,0.7,'sine',0.035,330);tone(330,0.9,'sine',0.03,262,0.65);} // 静かな子守歌
+  else if(a.wheel){for(var w=0;w<8;w++){noiseBurst(0.07,0.038,520,w*0.34);tone(320,0.06,'triangle',0.016,260,w*0.34);}} // 低めのカラカラ音
+  else if(a.bath){for(var b=0;b<7;b++)noiseBurst(0.16,0.09,2600,b*0.3);crySound();} // 鳥の水浴び
+  else if(a.fly){for(var f=0;f<9;f++)noiseBurst(0.11,0.07,900,f*0.36);crySound();} // 鳥の放鳥
+  else if(a.id==='walk'){crySound();for(var s2=0;s2<6;s2++)noiseBurst(0.05,0.05,500,s2*0.5);} // 犬の散歩
+  else if(a.id==='talk'){
+    if(current===PETS.bird){crySound();setTimeout(crySound,650);} // 鳥のおしゃべり
+    else{tone(480,0.18,'sine',0.035,290);noiseBurst(0.2,0.025,650,0.2);} // 魚をのぞく：水の音だけ
+  }
+  else if(a.id==='clean'||a.id==='litter'){for(var c=0;c<6;c++)noiseBurst(0.12,0.05,1600,c*0.3);} // ほうきの音
   else crySound();
 }
 var BGM_SETS=[
@@ -2134,10 +2308,10 @@ function endP(e){
     if(Math.hypot(e.clientX-sx,e.clientY-sy)<110){
       audioInit();crySound();
       var marks;
-      if(stats.hunger<35)marks=['🍖…','(´・ω・`)','おなかすいた…'];
-      else if(stats.thirst<35)marks=['💧…','(；´Д｀)','のどかわいた…'];
+      if(stats.hunger<35)marks=['🍽…','(´・ω・`)',needText('hunger')];
+      else if(stats.thirst<35)marks=['💧…','(；´Д｀)',needText('thirst')];
       else if(stats.energy<35)marks=['💤','(∪｡∪)｡｡｡zzz','ねむい…'];
-      else if(stats.clean<35)marks=['✨…','(>_<)','きれいにして…'];
+      else if(stats.clean<35)marks=['✨…','(>_<)',needText('clean')];
       else if(stats.happy>75)marks=['♥♥','(*´▽｀*)','♪♪','(≧▽≦)','💗'];
       else if(stats.happy>50)marks=['♥','(・∀・)','♪','(*^^*)'];
       else marks=['(・ω・)','…','？','(´-ω-`)'];
@@ -2167,10 +2341,13 @@ cv.addEventListener('wheel',function(e){
 },{passive:false});
 function updateCamera(){
   if(pet&&current&&!setupMode){
-    var focusY=current.home==='room'?1.35:Math.max(1.6,pet.group.position.y+0.6);
-    camTarget.x+=(pet.group.position.x*0.72-camTarget.x)*0.045;
-    camTarget.y+=(focusY-camTarget.y)*0.045;
-    camTarget.z+=(pet.group.position.z*0.72-camTarget.z)*0.045;
+    var focusY=current.home==='room'?Math.max(1.35,Math.min(2.7,pet.group.position.y*0.62+0.85)):Math.max(1.6,pet.group.position.y+0.6);
+    var high=pet.group.position.y>1.8;
+    var followK=high?0.82:0.72; // 高い所では猫を画面内に収めるため強めに追う
+    var followRate=high?0.14:0.045; // 登る途中で画面外に出ないよう速く追従
+    camTarget.x+=(pet.group.position.x*followK-camTarget.x)*followRate;
+    camTarget.y+=(focusY-camTarget.y)*followRate;
+    camTarget.z+=(pet.group.position.z*followK-camTarget.z)*followRate;
   }
   camera.position.set(
     camTarget.x+Math.sin(camAngle)*Math.cos(camPitch)*camDist,
@@ -2196,7 +2373,7 @@ function updateBubblePos(){
   bubbleVec.project(camera);
   var sx=(bubbleVec.x*0.5+0.5)*window.innerWidth;
   var sy=(-bubbleVec.y*0.5+0.5)*window.innerHeight;
-  b.style.left=Math.max(90,Math.min(window.innerWidth-90,sx))+'px';
+  var bw=b.offsetWidth/2+8;b.style.left=Math.max(bw,Math.min(window.innerWidth-bw,sx))+'px'; // 吹き出しが画面端で切れない
   b.style.top=Math.max(70,sy)+'px';
 }
 var frame=0;
@@ -2216,6 +2393,8 @@ window.PETGAME={
   state:function(){return {mode:anim.mode,idleKind:idleKind,busy:actionsBusy,
     pos:pet?[pet.group.position.x,pet.group.position.y,pet.group.position.z]:null,
     name:document.getElementById('nameInput').value,breed:chosenVariant?chosenVariant.breed:null,
+    voice:current?voiceText():null,happy:current?happyText():null,bubble:document.getElementById('bubble').textContent,
+    labels:current?current.actions.map(actionLabel):[],stats:Object.assign({},stats),
     creditVisible:!!document.getElementById('credit')&&document.getElementById('select').style.display!=='none',
     homeDisplay:(document.getElementById('homeBtn')||{style:{display:'none'}}).style.display};},
   step:function(n){for(var i=0;i<(n||1);i++){frame++;animatePet();updateFx();}return PETGAME.state();},
@@ -2236,7 +2415,7 @@ window.PETGAME={
 var demoPet=new URLSearchParams(location.search).get('pet');
 if(demoPet&&PETS[demoPet]){startPet(demoPet);
   var dv=parseInt(new URLSearchParams(location.search).get('v')||'-1',10);
-  if(dv>=0&&VARIANTS[demoPet][dv]){chosenVariant=VARIANTS[demoPet][dv];buildSceneAndPet(demoPet);}if(location.search.indexOf('setup')<0)document.getElementById('startBtn').click();}
+  if(dv>=0&&VARIANTS[demoPet][dv]){chosenVariant=VARIANTS[demoPet][dv];buildSceneAndPet(demoPet);syncAutoName();}if(location.search.indexOf('setup')<0)document.getElementById('startBtn').click();}
 })();
 </script>
 </body>
