@@ -70,8 +70,8 @@ var weatherUntil = 0;         // 10000超で天候を切り替える時刻(frame
 var thunderNext = 0, thunderFlashUntil = 0, thunderX = 600;
 var thunderBolts = [];
 var quakeNext = 0, quakeUntil = 0, quakeRocks = [];
-var ZONE_NAMES = ['grass','sea','desert','forest','volcano','snow','city'];
-var ZONE_LEN = 6500;
+var ZONE_NAMES = ['grass','sea','desert','forest','volcano','snow','swamp'];
+var ZONE_LEN = 20000; // 1ゾーンを長くして、シーンの切り替わりを緩やかに
 var zoneOverride = -1;
 var weatherGainNode = null;
 function isMecha(){ return frame < mechaUntil; }
@@ -605,10 +605,13 @@ function zoneInfo(){
   var pos = totalDist / ZONE_LEN;
   var idx = Math.floor(pos) % ZONE_NAMES.length;
   var frac = pos - Math.floor(pos);
-  var blend = frac > 0.86 ? (frac-0.86)/0.14 : 0;
+  var blendStart = 1 - 4500/ZONE_LEN;
+  var blend = frac > blendStart ? (frac-blendStart)/(1-blendStart) : 0;
   blend = blend*blend*(3-2*blend);
   return { index:idx, next:(idx+1)%ZONE_NAMES.length, blend:blend };
 }
+// 草原の手前の草むらの量。序盤は少なく、スコアが進むにつれて増える（草原が一番の視覚妨害のため）
+function grassDensity(){ return 0.18 + 0.82*Math.min(1, score/10000); }
 function hash01(n){ var x = Math.sin(n*127.1+311.7)*43758.5453; return x - Math.floor(x); }
 function wrapX(base, spacing, offset){
   var span = W + spacing*2;
@@ -635,18 +638,16 @@ function drawRoundTree(x, baseY, r, color){
   ctx.beginPath(); ctx.arc(x-r*0.65,baseY-r*0.95,r*0.68,0,Math.PI*2); ctx.fill();
   ctx.beginPath(); ctx.arc(x+r*0.65,baseY-r*0.95,r*0.68,0,Math.PI*2); ctx.fill();
 }
-function drawWhale(x,y,s,flip,color){
-  ctx.save(); ctx.translate(x,y); ctx.scale(flip*s,s); ctx.fillStyle=color;
+function drawWhale(x,y,s,flip,color,rot){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(rot||0); ctx.scale(flip*s,s); ctx.fillStyle=color;
   ctx.beginPath(); ctx.ellipse(0,0,58,20,-0.12,0,Math.PI*2); ctx.fill();
   ctx.beginPath(); ctx.moveTo(-50,-4); ctx.lineTo(-82,-28); ctx.lineTo(-76,2); ctx.lineTo(-86,18); ctx.lineTo(-48,12); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(8,14); ctx.lineTo(28,34); ctx.lineTo(38,12); ctx.closePath(); ctx.fill();
   ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(38,-5,3.2,0,Math.PI*2); ctx.fill();
-  ctx.strokeStyle='rgba(255,255,255,0.85)'; ctx.lineWidth=3;
-  for (var i=-1;i<=1;i++){ ctx.beginPath(); ctx.moveTo(24,-17); ctx.quadraticCurveTo(24+i*13,-42,24+i*22,-48-Math.abs(i)*-4); ctx.stroke(); }
   ctx.restore();
 }
-function drawDolphin(x,y,s,flip,color){
-  ctx.save(); ctx.translate(x,y); ctx.scale(flip*s,s); ctx.fillStyle=color;
+function drawDolphin(x,y,s,flip,color,rot){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(rot||0); ctx.scale(flip*s,s); ctx.fillStyle=color;
   ctx.beginPath(); ctx.ellipse(0,0,38,12,-0.18,0,Math.PI*2); ctx.fill();
   ctx.beginPath(); ctx.moveTo(30,-3); ctx.lineTo(55,2); ctx.lineTo(31,7); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(-32,-3); ctx.lineTo(-55,-20); ctx.lineTo(-50,1); ctx.lineTo(-58,15); ctx.lineTo(-30,9); ctx.closePath(); ctx.fill();
@@ -654,6 +655,39 @@ function drawDolphin(x,y,s,flip,color){
   ctx.beginPath(); ctx.moveTo(5,9); ctx.lineTo(20,24); ctx.lineTo(27,7); ctx.closePath(); ctx.fill();
   ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(27,-3,2.4,0,Math.PI*2); ctx.fill();
   ctx.restore();
+}
+// 海の生き物: 周期の前半だけ水面から跳ね上がり、それ以外は背中・背びれと波紋だけ見せる
+function drawSeaCreature(kind, x, surfaceY, s, flip, color, phase){
+  var p = phase - Math.floor(phase);          // 0..1 の周期
+  var breach = p < 0.42 ? p/0.42 : -1;        // 跳ねている区間だけ 0..1
+  // 波紋（いつも水面に）
+  ctx.strokeStyle='rgba(255,255,255,0.75)'; ctx.lineWidth=3;
+  var rippleR = 34*s + (breach>=0 ? Math.sin(breach*Math.PI)*36*s : 8*Math.sin(frame/16+x));
+  ctx.beginPath(); ctx.ellipse(x,surfaceY+3,rippleR,6*s,0,0,Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(x,surfaceY+3,rippleR*0.62,4*s,0,0,Math.PI*2); ctx.stroke();
+  if (breach < 0){
+    // 水面下を泳ぐ姿: 背中と背びれだけが水面を切る
+    ctx.fillStyle=color;
+    ctx.beginPath(); ctx.ellipse(x,surfaceY+4,(kind==='whale'?52:34)*s,11*s,0,Math.PI,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x-4*s,surfaceY-6*s); ctx.lineTo(x+8*s,surfaceY-22*s); ctx.lineTo(x+16*s,surfaceY-4*s); ctx.closePath(); ctx.fill();
+    return;
+  }
+  var lift = Math.sin(breach*Math.PI);
+  var y = surfaceY - lift*(kind==='whale'?20:32)*s; // 体が水面とつながったまま跳ねる（空に浮いて見せない）
+  var rot = flip * (0.55 - breach*1.1) * (kind==='whale'?0.55:1); // 上がる時は頭上向き、落ちる時は頭下向き
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0,0,W,surfaceY+5); ctx.clip(); // 水面より下は海の中として隠す
+  if (kind==='whale') drawWhale(x,y,s,flip,color,rot); else drawDolphin(x,y,s,flip,color,rot);
+  ctx.restore();
+  // 水しぶき（跳ね始めと着水で大きく）
+  var splash = Math.max(0, 1-Math.abs(breach-0.5)*2.4) * 0.45 + Math.max(0,1-Math.min(breach,1-breach)*6);
+  ctx.fillStyle='rgba(255,255,255,0.92)';
+  for (var i=0;i<16;i++){
+    var a = hash01(i*3.7+x)*Math.PI, d = (14+hash01(i*7.1)*54*s)*splash;
+    var dx = Math.cos(a)*d*1.5, dy = -Math.sin(a)*d*0.75;
+    ctx.beginPath(); ctx.arc(x+dx, surfaceY+dy, (2+hash01(i*5.3)*3.4)*s, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.beginPath(); ctx.ellipse(x,surfaceY+2,58*s*(0.5+splash*0.7),7*s,0,0,Math.PI*2); ctx.fill();
 }
 function drawZoneBackground(zone, pal, alpha){
   if (alpha <= 0.01) return;
@@ -676,19 +710,23 @@ function drawZoneBackground(zone, pal, alpha){
     ctx.fillStyle='rgba(255,255,255,0.75)';
     for (i=0;i<26;i++){ x=wrapX(i*83+20,83,mtnFar*1.4); y=122+(i%6)*19;
       ctx.beginPath(); ctx.ellipse(x,y,22,3,0,0,Math.PI*2); ctx.fill(); }
-    // 灯台とヨット
-    x=passX(mtnFar,760,1180); ctx.fillStyle='#fff'; ctx.fillRect(x,92,24,112);
-    ctx.fillStyle='#e63946'; ctx.fillRect(x,112,24,18); ctx.fillRect(x,148,24,18); ctx.fillRect(x-4,78,32,16);
-    x=passX(mtnMid,250,980); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.moveTo(x,128); ctx.lineTo(x,82); ctx.lineTo(x+38,128); ctx.closePath(); ctx.fill();
-    ctx.fillStyle='#8a5a33'; ctx.beginPath(); ctx.moveTo(x-24,134); ctx.lineTo(x+48,134); ctx.lineTo(x+34,148); ctx.lineTo(x-10,148); ctx.closePath(); ctx.fill();
-    var jump1=Math.sin(frame/38), jump2=Math.sin(frame/27+2.1), jump3=Math.sin(frame/31+4.2);
-    drawWhale(passX(mtnMid*0.75,150,1120), 190-Math.max(0,jump1)*52, 1.02, 1, dark>0.4?'#315f86':'#3f74ad');
-    drawDolphin(passX(mtnMid,1080,940), 194-Math.max(0,jump2)*62, 1.0, 1, dark>0.4?'#6d93ad':'#6fa8c9');
-    drawDolphin(passX(mtnMid*0.85,420,1020), 204-Math.max(0,jump3)*50, 0.82, -1, dark>0.4?'#5d84a0':'#5f9fc4');
-    // サメの背びれ
+    // 岩の小島（人工物は置かない）
+    x=passX(mtnFar,760,1180); ctx.fillStyle=dark>0.4?'#3d4a52':'#7d8a8f';
+    ctx.beginPath(); ctx.moveTo(x-70,150); ctx.lineTo(x-34,104); ctx.lineTo(x+6,92); ctx.lineTo(x+44,116); ctx.lineTo(x+72,150); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.65)'; ctx.beginPath(); ctx.ellipse(x,152,86,6,0,0,Math.PI*2); ctx.fill();
+    x=passX(mtnMid,250,980); ctx.fillStyle=dark>0.4?'#46545c':'#8b979c';
+    ctx.beginPath(); ctx.moveTo(x-44,168); ctx.lineTo(x-14,132); ctx.lineTo(x+22,140); ctx.lineTo(x+48,168); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(x,170,58,5,0,0,Math.PI*2); ctx.fill();
+    // 海の生き物は水面から跳ねる時だけ体が出る。水面より下は描かず、水しぶきと波紋を付ける
+    drawSeaCreature('whale', passX(mtnMid*0.75,150,1120), 198, 1.02, 1, dark>0.4?'#315f86':'#3f74ad', frame/230);
+    drawSeaCreature('dolphin', passX(mtnMid,1080,940), 210, 1.0, 1, dark>0.4?'#6d93ad':'#6fa8c9', frame/170+0.37);
+    drawSeaCreature('dolphin', passX(mtnMid*0.85,420,1020), 222, 0.82, -1, dark>0.4?'#5d84a0':'#5f9fc4', frame/195+0.71);
+    // サメの背びれ（水面を切って進む）
     x=passX(mtnNear*0.8,760,1040); ctx.fillStyle=dark>0.4?'#49687d':'#6d8fa3';
-    ctx.beginPath(); ctx.moveTo(x,214); ctx.quadraticCurveTo(x+18,176,x+42,214); ctx.closePath(); ctx.fill();
-    ctx.fillStyle='rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(x+20,216,48,5,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x,226); ctx.quadraticCurveTo(x+16,196,x+40,226); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.85)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.ellipse(x+20,228,52,5,0,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x+20,228,30,3.5,0,0,Math.PI*2); ctx.stroke();
     ctx.fillStyle='#f4d58a'; ctx.fillRect(0,GROUND_Y-18,W,20);
   } else if (zone==='desert'){
     ctx.fillStyle=dark>0.4?'#9a6a4a':'#e8b06a';
@@ -737,24 +775,41 @@ function drawZoneBackground(zone, pal, alpha){
     ctx.fillStyle='rgba(210,238,255,0.88)'; ctx.beginPath(); ctx.ellipse(620,GROUND_Y-8,270,24,0,0,Math.PI*2); ctx.fill();
     ctx.strokeStyle='rgba(255,255,255,0.95)'; ctx.lineWidth=3;
     for (i=0;i<5;i++){ ctx.beginPath(); ctx.moveTo(430+i*82,GROUND_Y-14+(i%2)*8); ctx.lineTo(500+i*82,GROUND_Y-20+(i%3)*6); ctx.stroke(); }
-  } else if (zone==='city'){
-    drawMountains(mtnFar,GROUND_Y,58,460,dark>0.4?'#2d3a5c':'#9db8c9');
-    for (i=0;i<11;i++){ x=wrapX(i*104+8,104,mtnMid); h=76+hash01(i*7.3)*104;
-      ctx.fillStyle=dark>0.4?'#26324f':['#b8c9d6','#d6b8a6','#a8c6b8','#c9b8d6'][i%4];
-      ctx.fillRect(x,GROUND_Y-h,82,h);
-      ctx.fillStyle=dark>0.4?'#1b2742':'#7d8fa3'; ctx.fillRect(x-4,GROUND_Y-h-8,90,10);
-      for (var wy=GROUND_Y-h+16; wy<GROUND_Y-14; wy+=24){
-        for (var wx=x+10; wx<x+72; wx+=22){
-          var lit=hash01(i*31+wx+wy)>0.42;
-          ctx.fillStyle=dark>0.4?(lit?'#ffd93d':'#3d4c6e'):'#eaf6ff';
-          ctx.fillRect(wx,wy,12,14);
-        }
-      }
-    }
-    x=passX(mtnNear,700,1120); ctx.strokeStyle=dark>0.4?'#d6d6e6':'#667'; ctx.lineWidth=5;
-    ctx.beginPath(); ctx.moveTo(x,GROUND_Y); ctx.lineTo(x,GROUND_Y-150); ctx.lineTo(x+150,GROUND_Y-150);
-    ctx.moveTo(x+118,GROUND_Y-150); ctx.lineTo(x+118,GROUND_Y-96); ctx.stroke();
-    ctx.fillStyle='#e8b13c'; ctx.fillRect(x+104,GROUND_Y-98,28,24);
+  } else if (zone==='swamp'){
+    // 沼地: 霧、枯れ木、大きなシダ、遠くに首の長い恐竜の影
+    drawMountains(mtnFar,GROUND_Y,64,440,dark>0.4?'#33473e':'#7fae8e');
+    x=passX(mtnFar*0.7,820,1260);
+    ctx.fillStyle=dark>0.4?'rgba(38,66,54,0.85)':'rgba(74,124,94,0.8)';
+    ctx.beginPath(); ctx.ellipse(x,GROUND_Y-52,88,34,0,0,Math.PI*2); ctx.fill();           // 胴体
+    ctx.strokeStyle=dark>0.4?'rgba(38,66,54,0.85)':'rgba(74,124,94,0.8)'; ctx.lineWidth=15; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(x+62,GROUND_Y-66); ctx.quadraticCurveTo(x+104,GROUND_Y-116,x+132,GROUND_Y-148); ctx.stroke(); // 首
+    ctx.beginPath(); ctx.moveTo(x-80,GROUND_Y-58); ctx.quadraticCurveTo(x-142,GROUND_Y-64,x-180,GROUND_Y-26); ctx.stroke();   // 尾
+    ctx.lineWidth=16;
+    [-54,-20,32,62].forEach(function(lx){ ctx.beginPath(); ctx.moveTo(x+lx,GROUND_Y-30); ctx.lineTo(x+lx,GROUND_Y); ctx.stroke(); });
+    ctx.fillStyle=dark>0.4?'rgba(38,66,54,0.85)':'rgba(74,124,94,0.8)';
+    ctx.beginPath(); ctx.ellipse(x+140,GROUND_Y-152,18,11,-0.3,0,Math.PI*2); ctx.fill();   // 頭
+    // 沼の水面と波紋
+    ctx.fillStyle=dark>0.4?'rgba(46,92,84,0.85)':'rgba(110,178,158,0.8)';
+    for (i=0;i<5;i++){ x=wrapX(i*230+60,230,mtnMid);
+      ctx.beginPath(); ctx.ellipse(x,GROUND_Y-16-(i%3)*10,96,15,0,0,Math.PI*2); ctx.fill(); }
+    ctx.strokeStyle='rgba(255,255,255,0.55)'; ctx.lineWidth=2.5;
+    for (i=0;i<8;i++){ x=wrapX(i*150+30,150,mtnNear);
+      ctx.beginPath(); ctx.ellipse(x,GROUND_Y-14-(i%4)*9,26+(i%3)*10,4.5,0,0,Math.PI*2); ctx.stroke(); }
+    // 枯れ木
+    for (i=0;i<6;i++){ x=wrapX(i*190+90,190,mtnNear); h=74+(i%3)*26;
+      ctx.strokeStyle=dark>0.4?'#3d3430':'#6b5546'; ctx.lineWidth=8; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(x,GROUND_Y); ctx.quadraticCurveTo(x+6,GROUND_Y-h*0.6,x-4,GROUND_Y-h);
+      ctx.moveTo(x+2,GROUND_Y-h*0.55); ctx.lineTo(x-30,GROUND_Y-h*0.82);
+      ctx.moveTo(x+3,GROUND_Y-h*0.72); ctx.lineTo(x+34,GROUND_Y-h*0.95); ctx.stroke(); }
+    // 大きなシダ
+    for (i=0;i<9;i++){ x=wrapX(i*128+24,128,mtnNear*1.1);
+      ctx.strokeStyle=dark>0.4?'#2f6b4f':'#3f9e57'; ctx.lineWidth=5; ctx.lineCap='round';
+      for (var f=-2;f<=2;f++){ ctx.beginPath(); ctx.moveTo(x,GROUND_Y);
+        ctx.quadraticCurveTo(x+f*20,GROUND_Y-34,x+f*34,GROUND_Y-52+Math.abs(f)*9); ctx.stroke(); } }
+    // 霧の帯
+    ctx.fillStyle='rgba(255,255,255,'+(dark>0.4?0.07:0.18)+')';
+    for (i=0;i<4;i++){ x=wrapX(i*320+100,320,mtnFar*0.55);
+      ctx.beginPath(); ctx.ellipse(x,120+i*30,220,17,0,0,Math.PI*2); ctx.fill(); }
   }
   ctx.restore();
 }
@@ -763,11 +818,15 @@ function drawZoneForeground(zone, alpha){
   ctx.save();
   if (zone==='grass'){
     // 一番手前の大きな草むらが遠近法で通り過ぎ、視界を横切る
+    var gd=grassDensity();
     for (var i=0;i<9;i++){
       var spacing=185;
+      // 草むらごとに育ち具合をずらし、序盤は少なく小さく、後半に増えて大きくなる
+      var grow=Math.max(0,Math.min(1,(gd*1.18-(i/9)*0.92)/0.34));
+      if (grow<=0.02) continue;
       var x=wrapX(i*spacing+hash01(i*3.1)*70,spacing,totalDist*1.75);
-      var base=H+8, tall=72+hash01(i*7.7)*58;
-      ctx.globalAlpha=alpha*(0.58+hash01(i*5.3)*0.25);
+      var base=H+8, tall=(72+hash01(i*7.7)*58)*(0.42+0.58*grow);
+      ctx.globalAlpha=alpha*(0.58+hash01(i*5.3)*0.25)*(0.45+0.55*grow);
       for (var b=-4;b<=4;b++){
         var sway=Math.sin(frame/13+i+b)*7;
         ctx.strokeStyle=b%2?'#2f8f4e':'#57b368'; ctx.lineWidth=7-Math.abs(b)*0.55; ctx.lineCap='round';
@@ -792,6 +851,14 @@ function drawZoneForeground(zone, alpha){
     for (var v=0;v<7;v++){ var vx=wrapX(v*240+30,240,totalDist*1.5);
       ctx.fillStyle='#4a3438'; ctx.beginPath(); ctx.moveTo(vx-62,H+4); ctx.lineTo(vx-18,H-42-(v%3)*12); ctx.lineTo(vx+38,H-24); ctx.lineTo(vx+70,H+4); ctx.closePath(); ctx.fill();
       ctx.fillStyle='#ff8c42'; ctx.beginPath(); ctx.arc(vx+8,H-18,5,0,Math.PI*2); ctx.fill(); }
+  } else if (zone==='swamp'){
+    for (var w2=0;w2<7;w2++){
+      var wx2=wrapX(w2*230+50,230,totalDist*1.5);
+      ctx.globalAlpha=alpha*0.55; ctx.strokeStyle='#5d7d4a'; ctx.lineWidth=6; ctx.lineCap='round';
+      for (var wb=-2;wb<=2;wb++){ ctx.beginPath(); ctx.moveTo(wx2+wb*9,H+6);
+        ctx.quadraticCurveTo(wx2+wb*14,H-44,wx2+wb*19+Math.sin(frame/16+w2+wb)*6,H-76-Math.abs(wb)*-7); ctx.stroke(); }
+      ctx.fillStyle='#8a6a45'; ctx.beginPath(); ctx.ellipse(wx2+10,H-72,5,13,0.2,0,Math.PI*2); ctx.fill();
+    }
   }
   ctx.restore(); ctx.globalAlpha=1;
 }
@@ -877,7 +944,7 @@ function draw(){
   ctx.globalAlpha = 1 - pal.dark*0.75; clouds.forEach(function(c){ drawSprite(CLOUD, c.x, c.y, 3, '#ffffff'); }); ctx.globalAlpha = 1;
 
   // 地面（ゾーンごとに色味を変える）
-  var zoneGround = {grass:'#a9d66d',sea:'#f4d58a',desert:'#edbd72',forest:'#8a9a5b',volcano:'#8a6a5a',snow:'#eef7ff',city:'#b9bec6'};
+  var zoneGround = {grass:'#a9d66d',sea:'#f4d58a',desert:'#edbd72',forest:'#8a9a5b',volcano:'#8a6a5a',snow:'#eef7ff',swamp:'#7a8a5a'};
   ctx.fillStyle = pal.sand;
   ctx.fillRect(0, GROUND_Y+2, W, H-GROUND_Y);
   ctx.globalAlpha = 0.55*(1-zi.blend); ctx.fillStyle = zoneGround[ZONE_NAMES[zi.index]];
@@ -1405,7 +1472,7 @@ muteBtn.addEventListener('click', function(e){
 window.DINO = {
   state: function(){ return { state:state, score:Math.floor(score), speed:speed, curSpeed:curSpeed(),
     level:diffLevel, weather:weather, banner:'',
-    zone:ZONE_NAMES[zoneInfo().index], zoneBlend:zoneInfo().blend, totalDist:Math.round(totalDist),
+    zone:ZONE_NAMES[zoneInfo().index], zoneBlend:zoneInfo().blend, zoneLen:ZONE_LEN, grassDensity:grassDensity(), totalDist:Math.round(totalDist),
     thunder:frame<thunderFlashUntil, thunderBolts:thunderBolts.length,
     quake:frame<quakeUntil, quakeRocks:quakeRocks.length, mecha:isMecha(), babies:babies,
     nextSpawn:nextSpawn, minGapPx:minGapPx(),
