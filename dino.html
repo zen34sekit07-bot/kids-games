@@ -63,6 +63,14 @@ var flyingBabies = [];
 var mechaUntil = 0;
 var flyingObs = [];
 var confetti = [];
+// 難易度段階（スコアの境目で天候・出現が変わる。速度の変化は従来通り）
+var diffLevel = 0;            // 0:〜3000 1:3000超 2:5000超 3:7000超 4:10000超
+var weather = 'clear';        // clear | rain | snow | fog | thunder | quake
+var weatherUntil = 0;         // 10000超で天候を切り替える時刻(frame)
+var bannerText = '', bannerUntil = 0;
+var thunderNext = 0, thunderFlashUntil = 0, thunderX = 600;
+var quakeNext = 0, quakeUntil = 0;
+var weatherGainNode = null;
 function isMecha(){ return frame < mechaUntil; }
 function curSpeed(){ return speed * (isMecha() ? 1.55 : 1); }
 
@@ -100,6 +108,7 @@ function reset(){
   dino.y=GROUND_Y; dino.vy=0; dino.duck=false;
   obstacles=[]; nextSpawn=80;
   dust=[]; eggs=[]; eggTimer=520; babies=0; posHistory=[]; totalDist=0; invincibleUntil=0; flyingBabies=[]; mechaUntil=0; flyingObs=[]; confetti=[];
+  diffLevel=0; weather='clear'; weatherUntil=0; bannerText=''; bannerUntil=0; thunderNext=0; thunderFlashUntil=0; quakeNext=0; quakeUntil=0;
 }
 function jump(){
   if (state==='ready' || state==='over'){ reset(); return; }
@@ -285,11 +294,19 @@ function dinoBox(){
   return {x:dino.x+6, y:dino.y-44, w:36, h:44};
 }
 
+function minGapPx(){ return 300 + curSpeed()*18; } // 障害物同士の最小間隔(px)の保証
 function spawn(){
   var r = Math.random();
-  if (score > 350 && r < 0.22){
+  var birdP = diffLevel>=4 ? 0.34 : (diffLevel>=2 ? 0.30 : 0.22);
+  if (score > 350 && r < birdP){
+    // 高さは「走って下を抜ける／しゃがむ／跳ぶ」の3種を保ちつつ、段階が上がると
+    // 少しずれたり上下の揺れが不規則になる（どれも必ず避けられる高さ）
     var heights = [GROUND_Y-78, GROUND_Y-52, GROUND_Y-30];
-    var hy=heights[Math.floor(Math.random()*3)]; obstacles.push({type:'ptero', x:W+20, y:hy, baseY:hy, t:Math.random()*100, w:42, h:18, flap:0});
+    var hy = heights[Math.floor(Math.random()*3)];
+    if (diffLevel>=2) hy += (Math.random()*6-3);
+    obstacles.push({type:'ptero', x:W+20, y:hy, baseY:hy, t:Math.random()*100, w:42, h:18, flap:0,
+      bobAmp: diffLevel>=2 ? 7+Math.random()*6 : 11,
+      bobDiv: diffLevel>=2 ? 11+Math.random()*9 : 16});
   } else if (r < 0.45){
     var n = 1 + Math.floor(Math.random()*3);
     obstacles.push({type:'cactusS', x:W+20, y:GROUND_Y-36, w:16*n+4*(n-1), h:36, n:n});
@@ -297,7 +314,17 @@ function spawn(){
     var m = 1 + Math.floor(Math.random()*2);
     obstacles.push({type:'cactusL', x:W+20, y:GROUND_Y-50, w:24*m+4*(m-1), h:50, n:m});
   }
-  nextSpawn = Math.max(58, 98 - speed*2.6) + Math.random()*60;
+  if (diffLevel===0){
+    nextSpawn = Math.max(58, 98 - speed*2.6) + Math.random()*60;
+  } else {
+    // 段階が上がるほど間隔が不規則になる。ただし最小間隔は速度から保証するので
+    // ジャンプの滞空時間（約36フレーム）に対して必ず着地して次を避けられる
+    var ranges = [[0.75,1.5],[0.6,1.7],[0.5,1.9],[0.42,2.1]];
+    var rg = ranges[diffLevel-1];
+    var base = Math.max(58, 98 - speed*2.6);
+    var minFrames = Math.ceil(minGapPx() / Math.max(1, curSpeed()));
+    nextSpawn = Math.max(minFrames, Math.round(base * (rg[0] + Math.random()*(rg[1]-rg[0]))));
+  }
 }
 
 function update(){
@@ -307,6 +334,7 @@ function update(){
   score += curSpeed() * 0.035;
   var sc = Math.floor(score);
   if (sc > 0 && sc % 100 === 0 && frame >= blinkUntil){ blinkUntil = frame + 40; seScore(); }
+  updateDifficulty(sc);
 
   // 恐竜の物理
   if (dino.y < GROUND_Y || dino.vy < 0){
@@ -321,7 +349,7 @@ function update(){
   for (var i=obstacles.length-1;i>=0;i--){
     var o = obstacles[i];
     o.x -= curSpeed();
-    if (o.type==='ptero'){ o.flap++; o.t++; o.x -= 1.2; o.y = o.baseY + Math.sin(o.t/16)*11; }
+    if (o.type==='ptero'){ o.flap++; o.t++; o.x -= 1.2; o.y = o.baseY + Math.sin(o.t/(o.bobDiv||16))*(o.bobAmp||11); }
     if (o.x + o.w < -30) obstacles.splice(i,1);
   }
   // 山の遠近（パララックス）
@@ -433,6 +461,72 @@ function update(){
   }
 }
 
+var LEVEL_BANNERS = ['', 'あめが ふってきた！', 'ゆきと きりで みえにくいよ！',
+                     'かみなりと じしんに きをつけて！', 'てんきが めまぐるしく かわるよ！'];
+function levelForScore(sc){
+  if (sc > 10000) return 4;
+  if (sc > 7000) return 3;
+  if (sc > 5000) return 2;
+  if (sc > 3000) return 1;
+  return 0;
+}
+function updateDifficulty(sc){
+  var lv = levelForScore(sc);
+  if (lv > diffLevel){
+    diffLevel = lv;
+    bannerText = LEVEL_BANNERS[lv];
+    bannerUntil = frame + 240;
+    weatherUntil = 0;
+    thunderNext = frame + 200 + Math.random()*240;
+    quakeNext = frame + 320 + Math.random()*300;
+    seLevelUp();
+  }
+  // 天候の決定
+  if (diffLevel===0) weather = 'clear';
+  else if (diffLevel===1) weather = 'rain';
+  else if (diffLevel===2) weather = (Math.floor(frame/1080)%2===0) ? 'snow' : 'fog';
+  else if (diffLevel===3) weather = 'thunder';
+  else if (frame >= weatherUntil){
+    var opts = ['rain','snow','fog','thunder','quake','clear','rain','fog'];
+    weather = opts[Math.floor(Math.random()*opts.length)];
+    weatherUntil = frame + 720 + Math.random()*480;
+    thunderNext = frame + 160 + Math.random()*240;
+    quakeNext = frame + 200 + Math.random()*260;
+  }
+  // 雷（7000超、または10000超で雷の天候のとき）
+  if ((diffLevel===3 || weather==='thunder') && frame >= thunderNext){
+    thunderFlashUntil = frame + 16;
+    thunderX = 140 + Math.random()*(W-280);
+    thunderNext = frame + 360 + Math.random()*420;
+    seThunder();
+  }
+  // 地震の揺れ（7000超で時々、10000超で地震の天候のとき）
+  if ((diffLevel===3 || weather==='quake') && frame >= quakeNext){
+    quakeUntil = frame + 46;
+    quakeNext = frame + 540 + Math.random()*420;
+    seQuake();
+  }
+  if (frame % 30 === 0) updateWeatherSound();
+}
+function updateWeatherSound(){
+  if (!AC || !noiseBuf) return;
+  if (!weatherGainNode){
+    var src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    var f = AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900;
+    weatherGainNode = AC.createGain(); weatherGainNode.gain.value = 0;
+    src.connect(f); f.connect(weatherGainNode); weatherGainNode.connect(masterGain);
+    src.start();
+  }
+  var g = 0;
+  if (state==='play' && !muted){
+    if (weather==='rain') g = 0.045;
+    else if (weather==='thunder') g = 0.055;
+    else if (weather==='snow') g = 0.014;
+    else if (weather==='fog') g = 0.008;
+    else if (weather==='quake') g = 0.02;
+  }
+  weatherGainNode.gain.setTargetAtTime(g, AC.currentTime, 0.4);
+}
 function pad5(n){ var s = String(Math.floor(n)); while (s.length<5) s='0'+s; return s; }
 
 
@@ -477,6 +571,11 @@ function drawMountains(offset, baseY, peakH, segW, color){
 
 function draw(){
   ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if (frame < quakeUntil){
+    var shakeAmp = (isMecha() ? 1.2 : 4.2) * Math.min(1, (quakeUntil-frame)/30);
+    ctx.translate((Math.random()-0.5)*2*shakeAmp, (Math.random()-0.5)*1.4*shakeAmp);
+  }
   var pal = dayPalette();
   document.body.style.background = pal.top;
   document.getElementById('hint').style.color = pal.dark > 0.5 ? '#cdd8ff' : '#888';
@@ -713,6 +812,20 @@ function draw(){
     ctx.fillRect(ex, ey+5, 2, 2); ctx.fillRect(ex+5, ey+5, 2, 2);
   }
 
+  drawWeather();
+  // 段階が上がったお知らせ
+  if (frame < bannerUntil && bannerText){
+    var bAlpha = Math.min(1, (bannerUntil-frame)/40, (frame-(bannerUntil-240))/18 + 0.2);
+    ctx.globalAlpha = Math.max(0, Math.min(1, bAlpha));
+    ctx.font = 'bold 25px sans-serif';
+    ctx.textAlign = 'center';
+    var bw = ctx.measureText(bannerText).width + 44;
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.beginPath(); ctx.roundRect(W/2-bw/2, 44, bw, 42, 21); ctx.fill();
+    ctx.fillStyle = '#17557a';
+    ctx.fillText(bannerText, W/2, 73);
+    ctx.globalAlpha = 1;
+  }
   // スコア
   var ink = pal.dark > 0.3 ? '#fff6d8' : '#17557a';
   ctx.fillStyle = ink;
@@ -740,6 +853,81 @@ function draw(){
     ctx.beginPath();
     ctx.moveTo(W/2+14, 132); ctx.lineTo(W/2+24, 146); ctx.lineTo(W/2+6, 148);
     ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawWeather(){
+  var front = isMecha() ? 0.45 : 1; // フィーバー中は妨害を弱める
+  if (weather==='rain' || weather==='thunder'){
+    ctx.fillStyle = 'rgba(70,90,120,' + (0.16*front) + ')';
+    ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle = 'rgba(190,220,255,' + (0.55*front) + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (var ri=0; ri<90; ri++){
+      var rx = ((ri*97 + frame*7) % (W+80)) - 40;
+      var ry = ((ri*61 + frame*17) % (H+40)) - 20;
+      ctx.moveTo(rx, ry); ctx.lineTo(rx-5, ry+15);
+    }
+    ctx.stroke();
+    // 水たまりの波紋
+    ctx.strokeStyle = 'rgba(160,200,240,' + (0.5*front) + ')';
+    ctx.lineWidth = 1.6;
+    for (var pi=0; pi<10; pi++){
+      var px = (pi*113 + 40) % W;
+      var pr = ((frame*0.7 + pi*13) % 16);
+      ctx.beginPath(); ctx.ellipse(px, GROUND_Y+16+(pi%3)*9, pr, pr*0.32, 0, 0, Math.PI*2); ctx.stroke();
+    }
+  } else if (weather==='snow'){
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.20*front) + ')';
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.95*front) + ')';
+    for (var si=0; si<110; si++){
+      var sx2 = ((si*83 + Math.sin((frame+si*20)/34)*16) % (W+30) + W+30) % (W+30) - 15;
+      var sy2 = ((si*47 + frame*1.7) % (H+20)) - 10;
+      ctx.beginPath(); ctx.arc(sx2, sy2, 1.8 + (si%3), 0, Math.PI*2); ctx.fill();
+    }
+    // 地面に積もる雪
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillRect(0, GROUND_Y+2, W, 7);
+  } else if (weather==='fog'){
+    // 遠く（右側）ほど見えにくい霧。近づけば障害物は見える
+    var fog = ctx.createLinearGradient(0,0,W,0);
+    fog.addColorStop(0, 'rgba(240,246,250,' + (0.10*front) + ')');
+    fog.addColorStop(0.55, 'rgba(240,246,250,' + (0.34*front) + ')');
+    fog.addColorStop(1, 'rgba(240,246,250,' + (0.62*front) + ')');
+    ctx.fillStyle = fog; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.20*front) + ')';
+    for (var fi=0; fi<6; fi++){
+      var fx2 = ((fi*211 - frame*0.9) % (W+320) + W+320) % (W+320) - 160;
+      ctx.beginPath(); ctx.ellipse(fx2, 70+fi*36, 150, 26, 0, 0, Math.PI*2); ctx.fill();
+    }
+  } else if (weather==='quake'){
+    // 舞い上がる土埃
+    ctx.fillStyle = 'rgba(205,170,110,' + (0.35*front) + ')';
+    for (var qi=0; qi<26; qi++){
+      var qx = ((qi*71 + frame*3) % (W+60)) - 30;
+      var qy = GROUND_Y - ((qi*29 + frame*1.3) % 60);
+      ctx.beginPath(); ctx.arc(qx, qy, 3+(qi%4)*2, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  // 雷の閃光と稲妻（驚き演出。操作は止めない）
+  if (frame < thunderFlashUntil){
+    var remain = thunderFlashUntil - frame;
+    var flashA = (remain>11 ? 0.55 : (remain>6 ? 0.12 : 0.4)) * front;
+    ctx.fillStyle = 'rgba(255,255,235,' + flashA + ')';
+    ctx.fillRect(0,0,W,H);
+    if (remain > 5){
+      ctx.strokeStyle = 'rgba(255,240,150,0.95)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      var lx = thunderX, ly = 0;
+      ctx.moveTo(lx, ly);
+      var segs = [26,-18,30,-22,24,-14,30];
+      for (var li=0; li<segs.length; li++){ lx += segs[li]; ly += 34; ctx.lineTo(lx, ly); }
+      ctx.stroke();
+    }
   }
 }
 
@@ -864,6 +1052,26 @@ function seSmash(){
   drum(t, 170, 0.3, 0.85, 50);
   tone(t, 900, 0.16, 0.10, 'square', 240);
 }
+function seLevelUp(){
+  if(!AC||muted) return; var t=AC.currentTime;
+  [523,659,784].forEach(function(f,i){ tone(t+i*0.1, f, 0.22, 0.14, 'triangle'); });
+}
+function seThunder(){
+  if(!AC||muted) return; var t=AC.currentTime;
+  drum(t, 90, 0.9, 0.8, 34);
+  var src = AC.createBufferSource(); src.buffer = noiseBuf;
+  var f = AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=420;
+  var g = AC.createGain();
+  g.gain.setValueAtTime(0.5, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t+1.1);
+  src.connect(f); f.connect(g); g.connect(masterGain);
+  src.start(t, Math.random()*0.4); src.stop(t+1.15);
+}
+function seQuake(){
+  if(!AC||muted) return; var t=AC.currentTime;
+  drum(t, 62, 0.8, 0.85, 30);
+  drum(t+0.22, 54, 0.7, 0.7, 28);
+}
 function seScore(){ if(AC&&!muted) tone(AC.currentTime, 1568, 0.14, 0.10, 'sine'); }
 
 // 入力
@@ -896,8 +1104,27 @@ muteBtn.addEventListener('click', function(e){
   initAudio();
   muted = !muted;
   muteBtn.innerHTML = muted ? '&#215;' : '&#9835;'; muteBtn.style.opacity = muted ? '0.45' : '0.8';
+  updateWeatherSound();
 });
 
+window.DINO = {
+  state: function(){ return { state:state, score:Math.floor(score), speed:speed, curSpeed:curSpeed(),
+    level:diffLevel, weather:weather, banner:(frame<bannerUntil?bannerText:''),
+    thunder:frame<thunderFlashUntil, quake:frame<quakeUntil, mecha:isMecha(), babies:babies,
+    nextSpawn:nextSpawn, minGapPx:minGapPx(),
+    obstacles:obstacles.map(function(o){ return {type:o.type, x:Math.round(o.x), w:o.w}; }) }; },
+  start: function(){ reset(); },
+  setScore: function(n){ score = n; updateDifficulty(Math.floor(n)); },
+  setWeather: function(w){ weather = w; weatherUntil = frame + 100000; },
+  triggerThunder: function(){ thunderFlashUntil = frame + 16; thunderX = 560; },
+  triggerQuake: function(){ quakeUntil = frame + 46; },
+  sampleIntervals: function(n){
+    var out = [];
+    for (var i=0;i<n;i++){ obstacles = []; spawn(); out.push(nextSpawn); }
+    obstacles = []; nextSpawn = 90;
+    return out;
+  }
+};
 renderScorePanel();
 loop();
 })();
