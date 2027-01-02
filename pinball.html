@@ -72,6 +72,9 @@ const FOODS=["🍙","🍎","🍩","🍰","🍔","🍕","🍓","🍮","🍪","�
 let balls=[],score=0,soundOn=true,lastSpeech=[],frame=0;
 let anger=0,fullness=0,faceState="normal",faceTimer=0,speechText="",speechTimer=0;
 let punchT=0,vomitT=0,shake=0,hurtGlobalCool=0,antiStuckCount=0;
+let feverT=0;               /* フィーバータイム残りフレーム */
+const FEVER_FRAMES=780;     /* 嘔吐中含め約13秒（嘔吐後約10秒） */
+let prioritySfx=false;      /* 嘔吐音だけを通すための優先フラグ */
 const PUNCH_FRAMES=54;          /* パンチ＋ひびは約0.9秒で完全に消える */
 const VOMIT_FRAMES=170;
 let vomitParticles=[],vomitSplats=[],glassShards=[];
@@ -117,14 +120,16 @@ let actx=null;
 function ac(){if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();
   if(actx.state==="suspended")actx.resume();return actx;}
 function tone(f0,f1,dur,type,vol,delay){
-  if(!soundOn)return;const c=ac(),t=c.currentTime+(delay||0);
+  if(!soundOn)return;
+  if(vomitT>0&&!prioritySfx)return;   /* 嘔吐演出が最優先：他の音は止める */const c=ac(),t=c.currentTime+(delay||0);
   const o=c.createOscillator(),g=c.createGain();
   o.type=type||"sine";o.frequency.setValueAtTime(f0,t);
   o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
   g.gain.setValueAtTime(vol||0.2,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
   o.connect(g).connect(c.destination);o.start(t);o.stop(t+dur+0.05);}
 function noise(dur,freq,vol,delay){
-  if(!soundOn)return;const c=ac(),t=c.currentTime+(delay||0);
+  if(!soundOn)return;
+  if(vomitT>0&&!prioritySfx)return;const c=ac(),t=c.currentTime+(delay||0);
   const len=c.sampleRate*dur,buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
   for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
   const src=c.createBufferSource();src.buffer=buf;
@@ -140,7 +145,8 @@ const sndChomp=()=>{noise(0.1,700,0.3);noise(0.1,600,0.3,0.16);noise(0.12,500,0.
 const sndBonk=()=>tone(185,72,0.22,"sine",0.34);
 const sndBell=()=>{tone(2093,2093,0.5,"sine",0.2);tone(2637,2637,0.4,"sine",0.13,0.05);};
 function noiseHP(dur,freq,vol,delay){   /* ガラスの破砕用ハイパスノイズ */
-  if(!soundOn)return;const c=ac(),t=c.currentTime+(delay||0);
+  if(!soundOn)return;
+  if(vomitT>0&&!prioritySfx)return;const c=ac(),t=c.currentTime+(delay||0);
   const len=c.sampleRate*dur,buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
   for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
   const src=c.createBufferSource();src.buffer=buf;
@@ -153,11 +159,16 @@ const sndPunch=()=>{                     /* 殴打＋ガラスが割れる音 */
   noiseHP(0.5,2800,0.4,0.02);noiseHP(0.35,4200,0.3,0.09);noiseHP(0.6,1800,0.22,0.16);
   for(let i=0;i<14;i++)                  /* 破片のチリンチリン */
     tone(2600+Math.random()*3400,1800+Math.random()*2000,0.16,"triangle",0.09,0.03+i*0.045);};
-const sndVomit=()=>{                     /* 派手な嘔吐音（声は別に維持） */
-  tone(340,60,0.9,"sawtooth",0.24);tone(170,45,1.0,"square",0.12,0.08);
-  noise(1.1,750,0.34,0.05);noise(0.8,1400,0.2,0.3);
-  for(let i=0;i<7;i++)noise(0.16,500+Math.random()*500,0.3,0.25+i*0.17);  /* べちゃべちゃ */
-  tone(90,50,0.35,"sine",0.3,1.05);};   /* 最後にゲップっぽく */
+const sndVomit=()=>{                     /* 派手な嘔吐音（声は別に維持）。最優先で鳴らす */
+  prioritySfx=true;
+  tone(340,60,0.9,"sawtooth",0.3);tone(170,45,1.0,"square",0.16,0.08);
+  noise(1.2,750,0.42,0.05);noise(0.9,1400,0.26,0.3);
+  for(let i=0;i<9;i++)noise(0.16,500+Math.random()*500,0.36,0.25+i*0.15);  /* べちゃべちゃ */
+  tone(90,50,0.35,"sine",0.36,1.15);    /* 最後にゲップっぽく */
+  prioritySfx=false;};
+const sndFever=()=>{                     /* フィーバータイム開始のファンファーレ */
+  [523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,f,0.22,"triangle",0.22,i*0.11));
+  for(let i=0;i<6;i++)noise(0.08,3000,0.07,i*0.13);};
 const sndStar=()=>{[880,1109,1319,1760].forEach((f,i)=>tone(f,f,0.2,"triangle",0.2,i*0.08));};
 function speak(lines,pitch,rate){
   lastSpeech=lines.slice();
@@ -173,10 +184,11 @@ function speak(lines,pitch,rate){
 if("speechSynthesis" in window){speechSynthesis.getVoices();
   speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();}
 function say(text,voiceLine,pitch){
+  if(vomitT>0&&text!=="おえーーー！")return;  /* 嘔吐の声が最優先 */
   speechText=text;speechTimer=115;
   if(voiceLine)speak([voiceLine],pitch==null?0.35:pitch,0.92);
 }
-function addScore(n){score+=n;document.getElementById("score").textContent="⭐ "+score;}
+function addScore(n){score+=feverT>0?n*3:n;document.getElementById("score").textContent="⭐ "+score;}
 
 /* ---------- ボール ---------- */
 function makeBall(x,y,vx,vy){
@@ -205,11 +217,12 @@ function spawnExtra(n){
 
 /* ---------- おじさんの反応（ゲージは緩やかに増え、時間で減る） ---------- */
 function eatBall(b){
-  b.dead=true;addScore(100);sndChomp();
-  fullness=Math.min(100,fullness+13);
+  b.dead=true;addScore(100);
+  fullness=Math.min(100,fullness+16);
   anger=Math.max(0,anger-5);
   if(fullness>=100){
     fullness=0;vomitT=VOMIT_FRAMES;faceState="vomit";faceTimer=VOMIT_FRAMES;
+    feverT=FEVER_FRAMES;punchT=0;shake=15;  /* 何よりも優先のフィーバー演出 */
     vomitParticles=[];vomitSplats=[];
     for(let i=0;i<170;i++){              /* 大量の緑を噴き出す */
       const a=(Math.random()-0.5)*1.5,sp=3.5+Math.random()*8;
@@ -218,7 +231,14 @@ function eatBall(b){
         r:3+Math.random()*9,shade:Math.random(),life:1});
     }
     say("おえーーー！","おえーーー！",0.3);sndVomit();
+    /* 消化しきれなかった食べ物を吐き出す（そのまま遊べるボールになる） */
+    for(let i=0;i<4;i++){
+      if(balls.length>=8)break;
+      const eb=makeBall(mouth.x+(i-1.5)*16,mouth.y+14,(i-1.5)*2.6,3.2+Math.random()*1.6);
+      eb.hurtCool=100;eb.headGrace=100;eb.noEat=110;balls.push(eb);
+    }
   }else{
+    sndChomp();
     faceState="happy";faceTimer=80;
     const lines=[["おいしい！","おいしい！"],["もっと くれ！","もっとくれ！"],
                  ["うまい！","うまい！"],["ごちそうさま！","ごちそうさま！"]];
@@ -228,6 +248,7 @@ function eatBall(b){
 }
 function hurtOjisan(b,strong){
   /* 勢いのある衝突の時だけ痛がる。乗ったままでは繰り返さない */
+  if(vomitT>0)return;               /* 嘔吐演出が最優先 */
   if(b.hurtCool>0||hurtGlobalCool>0||b.headGrace>0)return;
   b.hurtCool=110;hurtGlobalCool=26;
   anger=Math.min(100,anger+(strong?15:11));
@@ -287,7 +308,7 @@ function collideFace(b){
   if(vn<0){
     b.vx-=1.72*vn*nx;b.vy-=1.72*vn*ny;
     const fromBelow=ny>0.5&&Math.abs(b.x-mouth.x)<mouth.rx+12;
-    if(fromBelow&&vn<-1.4){eatBall(b);return;}
+    if(fromBelow&&vn<-1.4&&!(b.noEat>0)&&vomitT===0){eatBall(b);return;}
     if(vn<-3.4)hurtOjisan(b,ny<-0.45&&vn<-5.5);
   }
   if(ny<-0.45){ /* 頭の上：中心から外へ滑らせる。滑り落ちの連鎖では痛がらない */
@@ -302,8 +323,10 @@ function step(){
   if(faceTimer>0&&--faceTimer===0)faceState="normal";
   if(speechTimer>0)speechTimer--;
   if(punchT>0)punchT--;
+  if(feverT>0)feverT--;
   if(vomitT>0){
     vomitT--;
+    if(vomitT===0&&feverT>0){sndFever();say("フィーバータイム！","フィーバータイム！",0.45);}
     if(vomitT>VOMIT_FRAMES-70){          /* 噴き出し続け */
       for(let i=0;i<5;i++){
         const a=(Math.random()-0.5)*1.5,sp=3.5+Math.random()*8;
@@ -346,6 +369,7 @@ function step(){
   balls.forEach(b=>{
     if(b.hurtCool>0)b.hurtCool--;
     if(b.headGrace>0)b.headGrace--;
+    if(b.noEat>0)b.noEat--;
     b.vy+=GRAV;
     b.vx*=0.9985;b.vy*=0.9985;               /* 転がり摩擦・空気抵抗 */
     if(b.vy>MAX_FALL)b.vy=MAX_FALL;          /* 落下速度の上限（終端速度） */
@@ -396,10 +420,10 @@ function step(){
     /* ベル：当たると頭の上に食べ物が降ってくる */
     collideCircle(b,bell.x,bell.y,bell.r,0.9,(nx,ny,vn)=>{
       if(vn<-1.6&&b.hurtCool<=0){b.hurtCool=50;bell.flash=16;sndBell();addScore(50);
-        say("からーん！",null);
+        say("あたまに おちてくる！","あたまにおちてくる！",0.35);
         for(let i=0;i<3;i++)
           setTimeout(()=>dropBall(ojisan.x+(Math.random()*2-1)*26,ojisan.y-ojisan.ry-52,
-            (Math.random()*2-1)*0.6,2.4),i*330);
+            (Math.random()*2-1)*0.6,2.4),650+i*380);
       }
     });
     /* 星ポケット：ボールが増える */
@@ -413,7 +437,7 @@ function step(){
     }));
     /* 口：下から入ったら食べる */
     const inMouth=Math.abs(b.x-mouth.x)<mouth.rx&&Math.abs(b.y-mouth.y)<mouth.ry+10;
-    if(inMouth&&b.vy<-1.4){eatBall(b);return;}
+    if(inMouth&&b.vy<-1.4&&!(b.noEat>0)&&vomitT===0){eatBall(b);return;}
     collideFace(b);
     /* レーンに落ちて止まったら、またバネのボールになる */
     if(b.x>LANE_X+8&&b.y>545&&speed<2.2&&!readyBall){
@@ -489,7 +513,7 @@ function drawField(){
   });
   /* ランプ列 */
   lamps.forEach((l,i)=>{
-    const on=l.flash>0||((frame>>4)+i)%7===0;
+    const on=l.flash>0||vomitT>0||(feverT>0&&((frame>>3)+i)%2===0)||((frame>>4)+i)%7===0;
     if(on){ctx.globalAlpha=0.4;ctx.fillStyle=l.c;
       ctx.beginPath();ctx.arc(l.x,l.y,15,0,6.29);ctx.fill();ctx.globalAlpha=1;}
     ctx.beginPath();ctx.arc(l.x,l.y,8,0,6.29);
@@ -750,7 +774,7 @@ function drawOjisan(){
   gauge(cx-88,anger,"#ff5252","おこり");
   gauge(cx+6,fullness,"#8bc34a","まんぷく");
   /* ふきだし */
-  if(speechTimer>0&&speechText){
+  if(speechTimer>0&&speechText&&vomitT===0){
     ctx.font="900 25px sans-serif";
     const w=ctx.measureText(speechText).width+34;
     const bx=Math.min(LANE_X-w-4,Math.max(6,cx-w/2)),by=cy-ojisan.ry-64;
@@ -842,6 +866,43 @@ function draw(){
   drawPlunger();
   /* ボール（食べ物） */
   balls.forEach(b=>drawFoodBall(b.x,b.y,b.food,b.rot));
+  /* 嘔吐：何よりも優先の派手演出（緑の縁＋大きな文字） */
+  if(vomitT>0){
+    const pulse=0.55+0.45*Math.sin(frame*0.55);
+    ctx.save();
+    const eg=ctx.createRadialGradient(178,320,150,178,320,430);
+    eg.addColorStop(0,"rgba(139,195,74,0)");
+    eg.addColorStop(0.72,"rgba(139,195,74,"+(0.35*pulse)+")");
+    eg.addColorStop(1,"rgba(85,139,47,"+(0.85*pulse)+")");
+    ctx.fillStyle=eg;ctx.fillRect(0,0,W,H);
+    ctx.lineWidth=14;ctx.strokeStyle="rgba(174,213,129,"+pulse+")";
+    ctx.beginPath();ctx.roundRect(8,8,W-16,H-16,22);ctx.stroke();
+    const sc=1+0.09*Math.sin(frame*0.5);
+    ctx.translate(178,120);ctx.scale(sc,sc);ctx.rotate(Math.sin(frame*0.3)*0.03);
+    ctx.font="900 54px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.lineWidth=11;ctx.strokeStyle="#33691e";ctx.lineJoin="round";
+    ctx.strokeText("おえーーー！",0,0);
+    ctx.fillStyle="#dcedc8";ctx.fillText("おえーーー！",0,0);
+    ctx.restore();
+  }
+  /* フィーバータイム表示（嘔吐が終わってから、残り時間バー付き） */
+  if(feverT>0&&vomitT===0){
+    const cols=["#ff5252","#ffd740","#69f0ae","#40c4ff","#e91e8c"];
+    ctx.save();
+    ctx.lineWidth=8;ctx.strokeStyle=cols[(frame>>3)%cols.length];
+    ctx.beginPath();ctx.roundRect(7,7,W-14,H-14,22);ctx.stroke();
+    ctx.fillStyle="rgba(10,16,48,0.82)";
+    ctx.beginPath();ctx.roundRect(58,H-52,240,42,16);ctx.fill();
+    ctx.strokeStyle="#ffd740";ctx.lineWidth=3;ctx.stroke();
+    ctx.fillStyle="#fff";ctx.font="900 16px sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("🌟 フィーバー！ てんすう3ばい",178,H-38);
+    ctx.fillStyle="rgba(255,255,255,0.3)";
+    ctx.beginPath();ctx.roundRect(74,H-24,208,7,4);ctx.fill();
+    ctx.fillStyle="#ffd740";
+    ctx.beginPath();ctx.roundRect(74,H-24,208*Math.min(1,feverT/(FEVER_FRAMES-VOMIT_FRAMES)),7,4);ctx.fill();
+    ctx.restore();
+  }
   /* パンチ＋ひび：派手に、ただし約0.9秒ですぐ消える */
   if(punchT>0){
     const t=1-punchT/PUNCH_FRAMES;                 /* 0→1 */
@@ -1006,6 +1067,7 @@ window.PB={state:()=>({score,balls:balls.length,ready:!!readyBall,pulling,pullPo
     anger:Math.round(anger*10)/10,fullness:Math.round(fullness*10)/10,
     faceState,speechText,lastSpeech,punch:punchT>0,punchT,vomit:vomitT>0,vomitT,
     vomitParticles:vomitParticles.length,vomitSplats:vomitSplats.length,flipDown,
+    fever:feverT>0,feverT,mult:feverT>0?3:1,
     flipAng:flippers.map(f=>Math.round(f.ang*100)/100),
     ballPos:balls.map(b=>[Math.round(b.x),Math.round(b.y),Math.round(b.vy*10)/10]),antiStuck:antiStuckCount,grav:GRAV,maxFall:MAX_FALL}),
   launch:(p)=>launchBall(p==null?0.8:p),
