@@ -11,17 +11,19 @@
   /* 選択画面 */
   #select{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;
     background:linear-gradient(180deg,#ffe9c9,#ffd9b0 55%,#f7c489);
-    padding:calc(18px + env(safe-area-inset-top,0px)) 20px calc(26px + env(safe-area-inset-bottom,0px));
+    padding:calc(12px + env(safe-area-inset-top,0px)) 18px calc(14px + env(safe-area-inset-bottom,0px));
     overflow-y:auto;-webkit-overflow-scrolling:touch}
-  #select h1{font-size:27px;color:#5b3a1e;margin-bottom:6px;text-align:center}
-  #select p{color:#8a6238;font-size:14px;margin-bottom:22px;text-align:center;line-height:1.6}
-  #pets{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(94vw,520px)}
-  .pet-card{border:none;border-radius:22px;background:rgba(255,255,255,.88);padding:20px 12px 16px;cursor:pointer;
+  #select h1{font-size:25px;color:#5b3a1e;margin-bottom:3px;text-align:center}
+  #select p{color:#8a6238;font-size:13px;margin-bottom:12px;text-align:center;line-height:1.45}
+  #pets{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(94vw,520px)}
+  .pet-card{border:none;border-radius:20px;background:rgba(255,255,255,.88);padding:11px 10px 10px;cursor:pointer;
     box-shadow:0 8px 22px rgba(120,70,20,.18);transition:transform .15s}
   .pet-card:active{transform:scale(.96)}
-  .pet-card .emoji{font-size:56px;line-height:1.15}
-  .pet-card h2{font-size:19px;color:#5b3a1e;margin:4px 0 3px}
+  .pet-card .emoji{font-size:42px;line-height:1.1}
+  .pet-card h2{font-size:17px;color:#5b3a1e;margin:2px 0 2px}
   .pet-card span{font-size:12.5px;color:#97744a;line-height:1.55;display:block}
+  #credit{margin-top:10px;font-size:11px;font-weight:bold;color:#a8845e;text-align:center}
+  @media (max-height:700px){#select h1{font-size:21px}#select p{font-size:11.5px;margin-bottom:8px;line-height:1.35}.pet-card{padding:7px 8px}.pet-card .emoji{font-size:30px}.pet-card h2{font-size:15px}.pet-card span{font-size:11px;line-height:1.35}#pets{gap:8px}#credit{margin-top:7px}}
   /* 育成画面UI */
   #ui{position:fixed;inset:0;z-index:5;pointer-events:none;display:none}
   #topbar{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:12px;right:12px;
@@ -46,7 +48,7 @@
   .act{border:none;border-radius:999px;background:#fff;color:#4a3220;font-size:15px;font-weight:bold;
     padding:12px 17px;cursor:pointer;box-shadow:0 5px 16px rgba(0,0,0,.16)}
   .act:active{transform:scale(.95)}
-  .act:disabled{opacity:.45}
+  .act:disabled{opacity:.38;filter:grayscale(.85);pointer-events:none;box-shadow:none}
   #fact{position:absolute;left:12px;right:12px;bottom:calc(152px + env(safe-area-inset-bottom,0px));
     max-width:520px;margin:0 auto;background:rgba(60,42,24,.82);color:#fff6e8;border-radius:14px;
     padding:9px 15px;font-size:13px;line-height:1.6;text-align:center;opacity:0;transition:opacity .4s}
@@ -72,6 +74,7 @@
 </head>
 <body>
 <canvas id="cv"></canvas>
+<a id="homeBtn" href="index.html" aria-label="ポータルへもどる" style="position:fixed;right:12px;top:calc(56px + env(safe-area-inset-top,0px));z-index:99;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.94);display:none;align-items:center;justify-content:center;font-size:19px;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,.16);opacity:.92;transition:opacity .6s">🏠</a>
 
 <div id="select">
   <h1>🐾 3Dペット育成</h1>
@@ -86,6 +89,7 @@
     <button class="pet-card" data-pet="goldfish"><div class="emoji">🐠</div><h2>魚</h2><span>水槽でゆらゆら<br>水の管理が大事</span></button>
     <button class="pet-card" data-pet="beetle"><div class="emoji"><svg width="64" height="64" viewBox="0 0 64 64"><ellipse cx="32" cy="40" rx="15" ry="17" fill="#6a3a22"/><path d="M32 24v32" stroke="#3f2113" stroke-width="2.5"/><ellipse cx="32" cy="22" rx="9" ry="7" fill="#54301d"/><path d="M32 18C32 10 36 6 42 4M42 4l5-2M42 4l1 6" stroke="#3f2113" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M20 34l-9 5M20 44l-10 1M21 52l-8 6M44 34l9 5M44 44l10 1M43 52l8 6" stroke="#3f2113" stroke-width="3" stroke-linecap="round"/></svg></div><h2>昆虫</h2><span>飼育ケースで暮らす<br>昆虫ゼリーが好物</span></button>
   </div>
+  <div id="credit">製作:Studio KSMRS</div>
 </div>
 
 <div id="setup"><div id="setupCard">
@@ -1044,6 +1048,8 @@ function buildSceneAndPet(key){
   else if(current.home==='tank')buildTank();
   else if(current.home==='case')buildCase();
   else buildCage(key);
+  if(roomGroup)roomGroup.scale.set(1.15,1,1.15); // 部屋をほんの少し広く
+  if(cageGroup)cageGroup.scale.set(1.15,1,1.15); // ケージ・水槽・ケースも少し広く
   pet=current.build(chosenVariant);
   pet.group.scale.setScalar(pet.scale);
   scene.add(pet.group);
@@ -1055,11 +1061,11 @@ function buildSceneAndPet(key){
       [-0.9,0.8,1.0,-1.0][pet.parts.companions.indexOf(cg)]);
     cg.userData.target.copy(cg.userData.pos);
   });
-  if(key==='bird')pet.group.position.set(0,3.32,-0.9);
-  else if(key==='hamster'||key==='hedgehog')pet.group.position.set(0,0.95,0.4);
+  if(key==='bird')pet.group.position.set(0,3.32,-1.04);
+  else if(key==='hamster'||key==='hedgehog')pet.group.position.set(0,0.95,0.46);
   else if(key==='goldfish')pet.group.position.set(0,2.7,0);
-  else if(key==='beetle')pet.group.position.set(0,1.35,0.3);
-  else pet.group.position.set(0,0,0.6);
+  else if(key==='beetle')pet.group.position.set(0,1.35,0.35);
+  else pet.group.position.set(0,0,0.69);
   pet.group.rotation.y=0.5;
   resetCameraDefault(); // ペット選択時は必ず起動時のデフォルト位置から
   anim.mode='idle';
@@ -1068,7 +1074,7 @@ function pushScreen(name){
   try{history.pushState({screen:name},'');}catch(e){}
 }
 function goSelect(){
-  clearScene();current=null;setupMode=false;
+  clearScene();current=null;setupMode=false;hideHomeBtn();setActionsBusy(false);
   document.getElementById('ui').style.display='none';
   document.getElementById('setup').style.display='none';
   document.getElementById('select').style.display='flex';
@@ -1082,7 +1088,7 @@ window.addEventListener('popstate',function(e){
   }
 });
 function startPet(key){
-  setupKey=key;setupMode=true;
+  setupKey=key;setupMode=true;hideHomeBtn();
   pushScreen('setup');
   chosenVariant=VARIANTS[key][Math.floor(Math.random()*VARIANTS[key].length)];
   chosenPersonality=PERSONALITIES[0];
@@ -1091,7 +1097,7 @@ function startPet(key){
   document.getElementById('ui').style.display='none';
   document.getElementById('setup').style.display='flex';
   document.getElementById('setupTitle').textContent=PETS[key].species+'をお迎えしよう';
-  document.getElementById('nameInput').value=PETS[key].name;
+  nameEdited=false;document.getElementById('nameInput').value=autoName();
   camTarget.set(pet.group.position.x,pet.group.position.y-2.6,pet.group.position.z);camDist*=0.9;
   renderSetupChips();
 }
@@ -1100,7 +1106,7 @@ function renderSetupChips(){
   VARIANTS[setupKey].forEach(function(v){
     var b=document.createElement('button');
     b.className='chip'+(v===chosenVariant?' sel':'');b.textContent=v.breed;
-    b.onclick=function(){chosenVariant=v;buildSceneAndPet(setupKey);camTarget.set(pet.group.position.x,pet.group.position.y-2.6,pet.group.position.z);renderSetupChips();};
+    b.onclick=function(){chosenVariant=v;buildSceneAndPet(setupKey);camTarget.set(pet.group.position.x,pet.group.position.y-2.6,pet.group.position.z);syncAutoName();renderSetupChips();};
     bc.appendChild(b);
   });
   var pc=document.getElementById('persChips');pc.innerHTML='';
@@ -1118,13 +1124,14 @@ document.getElementById('randomBtn').onclick=function(){
   while(list.length>1&&v===chosenVariant)v=list[Math.floor(Math.random()*list.length)];
   chosenVariant=v;
   chosenPersonality=PERSONALITIES[Math.floor(Math.random()*PERSONALITIES.length)];
-  buildSceneAndPet(setupKey);camTarget.set(pet.group.position.x,pet.group.position.y-2.6,pet.group.position.z);renderSetupChips();
+  buildSceneAndPet(setupKey);camTarget.set(pet.group.position.x,pet.group.position.y-2.6,pet.group.position.z);syncAutoName();renderSetupChips();
 };
 document.getElementById('startBtn').onclick=function(){
   setupMode=false;
   clearActionFx();
   pushScreen('care');
-  chosenName=document.getElementById('nameInput').value.trim()||PETS[setupKey].name;
+  chosenName=document.getElementById('nameInput').value.trim()||autoName();
+  idleTimer=240;showHomeBtn();
   resetCameraDefault();
   stats=Object.assign({},current.stats);
   affection=12;dayCount=1;
@@ -1158,7 +1165,7 @@ function renderActions(){
   boxEl.innerHTML='';
   current.actions.forEach(function(a){
     var b=document.createElement('button');
-    b.className='act';b.textContent=a.label;
+    b.className='act';b.textContent=a.label;b.disabled=actionsBusy;
     b.onclick=function(){doAction(a);};
     boxEl.appendChild(b);
   });
@@ -1176,8 +1183,13 @@ function showFact(text){
   clearTimeout(factTimer);
   factTimer=setTimeout(function(){f.className='';},5200);
 }
+var actionsBusy=false;
+function setActionsBusy(v){actionsBusy=!!v;document.querySelectorAll('#actions .act').forEach(function(b){b.disabled=actionsBusy;});}
+function showHomeBtn(){var h=document.getElementById('homeBtn');if(!h)return;h.style.display='flex';h.style.opacity='0.92';clearTimeout(h._fadeT);h._fadeT=setTimeout(function(){h.style.opacity='0.34';},3500);}
+function hideHomeBtn(){var h=document.getElementById('homeBtn');if(h)h.style.display='none';}
 function doAction(a){
-  if(anim.mode!=='idle')return;
+  if(actionsBusy||anim.mode==='act'||anim.mode==='park'||anim.mode==='flyRoom'||anim.mode==='fly')return;
+  cancelIdleBehavior();setActionsBusy(true);
   audioInit();
   if(a.fly){
     if(!roomBuiltForFly){buildRoom();roomBuiltForFly=true;}
@@ -1199,11 +1211,12 @@ function doAction(a){
   }
   anim.mode='go';anim.t=0;anim.action=a;
   anim.from=pet.group.position.clone();
-  anim.to=new THREE.Vector3(a.spot[0],a.spot[1],a.spot[2]);
+  anim.to=new THREE.Vector3(a.spot[0]*1.15,a.spot[1],a.spot[2]*1.15);
   if(a.fly)anim.mode='fly';
   say(a.label.replace(/^[^ ]+ /,'')+'！');
 }
 function finishAction(a){
+  setActionsBusy(false);idleTimer=420+Math.random()*360;
   stats[a.stat]=Math.min(100,stats[a.stat]+a.amount);
   if(a.energyCost)stats.energy=Math.max(4,stats.energy-a.energyCost);
   affection=Math.min(100,affection+(chosenPersonality.id==='amaenbo'?4.6:3.2));
@@ -1309,6 +1322,19 @@ var PETS={
     ]}
 };
 
+var BREED_NAMES={
+ '柴犬風':'シバ','ゴールデン風':'ゴン','黒ラブ風':'クロ','白ポメ風':'ポメ','ダックス風':'ダック',
+ '茶トラ':'チャチャ','キジトラ':'キジ','黒猫':'クロ','白猫':'シロ','三毛猫':'ミケ','ロシアンブルー風':'ルー',
+ 'ゴールデン':'モチ','ジャンガリアン風':'ジャン','白ハム':'シロ','黒ハム':'クロ',
+ '青系セキセイ':'ソラ','緑系セキセイ':'ピーコ','白系セキセイ':'ユキ','ルチノー風':'ルチ',
+ '白うさぎ':'ユキ','茶うさぎ':'チャチャ','グレー':'グレ','ロップイヤー風':'ロップ',
+ 'ソルト＆ペッパー':'ソル','シナモン':'シナ','アルビノ風':'ユキ',
+ '和金（赤）':'キン','更紗（赤白）':'サラ','黒出目金風':'デメ','ベタ（青）':'ベティ','グッピー':'グピ','メダカ':'メダ',
+ 'カブトムシ':'カブ','クワガタ':'クワ','カマキリ':'カマ','バッタ':'バッタロウ'};
+var nameEdited=false;
+function autoName(){return BREED_NAMES[chosenVariant.breed]||PETS[setupKey].name;}
+function syncAutoName(){if(!nameEdited)document.getElementById('nameInput').value=autoName();}
+document.getElementById('nameInput').addEventListener('input',function(){nameEdited=true;});
 // ===== アニメーション =====
 var pet=null,current=null,stats={hunger:80,thirst:80,energy:80,happy:80,clean:80},affection=12,dayCount=1;
 var anim={mode:'idle',t:0,phase:0,action:null,from:null,to:null};
@@ -1317,10 +1343,99 @@ var camAngle=CAM_DEFAULT.angle,camPitch=CAM_DEFAULT.pitch,camDist=13,camTarget=n
 function resetCameraDefault(){
   camAngle=CAM_DEFAULT.angle;camPitch=CAM_DEFAULT.pitch;
   var home=current?current.home:null;
-  camDist=(home==='room'?12.5:11.5)*(window.innerWidth<window.innerHeight?1.25:1);
+  camDist=(home==='room'?13.4:12.4)*(window.innerWidth<window.innerHeight?1.25:1);
   camTarget.set(0,home==='room'?1.4:2.2,0);
 }
 var splashes=[];
+// ===== 待機・観察行動 =====
+var idleKind=null,idleTimer=300,idleFrom=null,idleTo=null,idleStay=null;
+function idleSpot(x,y,z){return new THREE.Vector3(x*1.15,y,z*1.15);}
+function restorePetPose(){
+  if(!pet)return;
+  pet.group.scale.setScalar(pet.scale);pet.group.rotation.z=0;
+  if(pet.parts.eyes)pet.parts.eyes.forEach(function(e){e.scale.y=1;});
+  if(pet.parts.wingL){pet.parts.wingL.rotation.x=0;pet.parts.wingR.rotation.x=0;}
+  if(pet.parts.head){pet.parts.head.rotation.z=0;pet.parts.head.rotation.y=0;}
+  if(pet.parts.legs)pet.parts.legs.forEach(function(l){l.rotation.z=0;l.scale.y=1;});
+}
+function cancelIdleBehavior(){
+  if(idleKind||anim.mode==='idleAct'||anim.mode==='come'){restorePetPose();idleKind=null;if(anim.mode==='idleAct'||anim.mode==='come')anim.mode='idle';}
+}
+function startIdleBehavior(kind){
+  if(!pet||!current||setupMode)return false;
+  var g=pet.group;idleFrom=g.position.clone();idleKind=kind;anim.mode='idleAct';anim.t=0;
+  if(kind==='climb'){var tops=[[6.2,3.62,-1.6],[6.2,2.28,-1.6],[3.6,1.5,-4.2],[-3.4,2.9,-5.0]];
+    var s=tops[Math.floor(Math.random()*tops.length)];idleTo=idleSpot(s[0],s[1],s[2]);idleStay=idleSpot(0,0,1.2);say('高いところ、だいすきにゃ♪');}
+  else if(kind==='hide'){idleTo=idleSpot(2.6,0.95,-1.25);idleStay=idleSpot(0,0.95,0.8);say('小屋でひとやすみ…');}
+  else if(kind==='bath'){idleTo=idleSpot(2.4,1.35,1.6);idleStay=idleSpot(0,3.32,-0.9);say('水あそび、気持ちいい！');}
+  else if(kind==='toy'){idleTo=idleSpot(-1.8,0,2.7);idleStay=idleSpot(0,0,0.8);say('ボールみつけた！');}
+  else if(kind==='hop'){idleTo=idleSpot((Math.random()-0.5)*5,0,2.4);idleStay=idleSpot(0,0,0.8);say('ぴょんぴょん♪');}
+  else if(kind==='bubbles'){idleTo=idleSpot(-2.4,2.5,-1.0);idleStay=idleSpot(0,2.7,0);say('泡のところ、落ち着く〜');}
+  else if(kind==='log'){idleTo=idleSpot(-1.9,2.35,-0.8);idleStay=idleSpot(0,1.35,0.4);say('木のぼり中…');}
+  else{idleKind='nap';idleTo=idleFrom.clone();idleStay=idleFrom.clone();say('お昼寝…💤');}
+  return true;
+}
+function pickIdleBehavior(){
+  var r=Math.random();
+  if(r<0.22)return startIdleBehavior('nap');
+  if(current===PETS.cat)return startIdleBehavior('climb');
+  if(current===PETS.hamster||current===PETS.hedgehog)return startIdleBehavior('hide');
+  if(current===PETS.bird)return startIdleBehavior(r<0.65?'bath':'nap');
+  if(current===PETS.dog)return startIdleBehavior('toy');
+  if(current===PETS.rabbit)return startIdleBehavior('hop');
+  if(current===PETS.goldfish)return startIdleBehavior('bubbles');
+  if(current===PETS.beetle)return startIdleBehavior('log');
+  return startIdleBehavior('nap');
+}
+function updateIdleBehavior(t){
+  var g=pet.group,p=pet.parts;
+  anim.t+=0.0042;var k=Math.min(1,anim.t); // 約4秒：行く→楽しむ→戻る
+  var go=Math.min(1,k/0.32), back=Math.max(0,(k-0.78)/0.22);
+  var e1=go*go*(3-2*go), e2=back*back*(3-2*back);
+  if(idleKind==='nap'){
+    g.scale.set(pet.scale,pet.scale*0.68,pet.scale);
+    g.position.y=idleFrom.y+Math.sin(t*0.4)*0.025;
+    if(p.head){p.head.rotation.z=-0.42;p.head.rotation.y=0.55;}
+    if(p.eyes)p.eyes.forEach(function(e){e.scale.y=0.12;});
+    if(frame%55===0)spawnFx('zzz',g.position.clone().add(new THREE.Vector3(0.45,1.9,0)),new THREE.Vector3(0.012,0.026,0),95,0.62);
+  }else{
+    var pos=idleFrom.clone().lerp(idleTo,e1);
+    if(back>0)pos=idleTo.clone().lerp(idleStay,e2);
+    var lift=(idleKind==='climb'||idleKind==='bath'||idleKind==='log')?Math.sin(go*Math.PI)*0.8+Math.sin(back*Math.PI)*0.8:
+      idleKind==='hop'?Math.abs(Math.sin(k*Math.PI*6))*0.35:Math.abs(Math.sin(t*2.2))*0.06;
+    g.position.copy(pos);g.position.y=pos.y+lift;
+    var dx=(back>0?idleStay.x-idleTo.x:idleTo.x-idleFrom.x),dz=(back>0?idleStay.z-idleTo.z:idleTo.z-idleFrom.z);
+    if(Math.abs(dx)+Math.abs(dz)>0.05&&k<0.78||back>0)g.rotation.y=Math.atan2(-dz,dx);
+    if(p.legs)p.legs.forEach(function(l,i){l.rotation.z=Math.sin(t*3+(i%2)*Math.PI)*0.4;});
+    if(p.tail)p.tail.rotation.y=Math.sin(t*1.8)*0.55;
+    if(k>=0.32&&k<0.78){ // 到着して楽しむ
+      if(idleKind==='hide'){g.position.z=idleTo.z+0.28+Math.sin(t*0.9)*0.42; // 顔を出したり隠れたり
+        if(p.head)p.head.rotation.y=Math.sin(t*1.6)*0.5;}
+      if(idleKind==='bath'){g.position.y=idleTo.y+Math.abs(Math.sin(t*4.5))*0.16;
+        if(p.wingL){var fl=Math.sin(t*8)*0.9;p.wingL.rotation.x=fl;p.wingR.rotation.x=-fl;}
+        if(frame%4===0){spawnSplash(g.position);spawnFx('bubble',g.position.clone().add(new THREE.Vector3((Math.random()-0.5)*1.6,0.6,(Math.random()-0.5)*1.6)),new THREE.Vector3(0,0.045,0),50,0.16);}}
+      if(idleKind==='climb'&&p.tail)p.tail.rotation.y=Math.sin(t*0.7)*0.45;
+      if(idleKind==='toy'){g.position.y=Math.abs(Math.sin(t*3.2))*0.22;if(p.head)p.head.rotation.z=-0.45+Math.sin(t*3)*0.15;}
+      if(idleKind==='bubbles'&&frame%6===0)spawnFx('bubble',g.position.clone().add(new THREE.Vector3((Math.random()-0.5)*2,-0.5,(Math.random()-0.5)*1.6)),new THREE.Vector3(0,0.035,0),60,0.1);
+      if(idleKind==='log'&&p.legs)p.legs.forEach(function(l,i){l.rotation.z=Math.sin(t*3.4+i*2.1)*0.35;});
+      if(idleKind==='hop')g.position.y=Math.abs(Math.sin(t*2.6))*0.3;
+    }
+  }
+  if(k>=1){restorePetPose();idleKind=null;anim.mode='idle';idleTimer=420+Math.random()*420;
+    if(current===PETS.bird)g.position.copy(idleSpot(0,3.32,-0.9));}
+}
+function whistleTo(target){
+  if(!pet||!current||setupMode||actionsBusy)return false;
+  cancelIdleBehavior();audioInit();
+  tone(1560,0.18,'sine',0.11,2090);tone(2090,0.24,'sine',0.11,1560,0.2); // 口笛ピーッ♪
+  spawnFx('note',target.clone().add(new THREE.Vector3(0,1.2,0)),new THREE.Vector3(0,0.03,0),70,0.9);
+  spawnFx('note2',target.clone().add(new THREE.Vector3(0.5,1.55,0)),new THREE.Vector3(0,0.03,0),70,0.75);
+  spawnFx('ring',target.clone().add(new THREE.Vector3(0,0.12,0)),null,55,1);
+  say('ピーッ♪ こっちだよ！');
+  anim.mode='come';anim.t=0;anim.from=pet.group.position.clone();anim.to=target.clone();
+  setActionsBusy(true);idleTimer=600;
+  return true;
+}
 function animatePet(){
   if(!pet)return;
   var p=pet.parts,g=pet.group;
@@ -1329,6 +1444,7 @@ function animatePet(){
   // 呼吸
   if(p.body)p.body.scale.y=(current===PETS.hamster?0.95:0.92)+Math.sin(t*0.55)*0.025;
   if(anim.mode==='idle'){
+    if(!setupMode&&document.getElementById('ui').style.display==='block'&&--idleTimer<=0){pickIdleBehavior();}
     if(p.tail)p.tail.rotation.y=Math.sin(t*(stats.happy>60?1.5:0.7))*(stats.happy>60?0.55:0.25);
     if(p.head){p.head.rotation.z=Math.sin(t*0.4)*0.07;p.head.rotation.y=Math.sin(t*0.27)*0.22;}
     if(p.earL&&current===PETS.dog){p.earL.rotation.x=Math.sin(t*0.9)*0.1;p.earR.rotation.x=-Math.sin(t*0.9)*0.1;}
@@ -1433,8 +1549,23 @@ function animatePet(){
       anim.to=new THREE.Vector3(pc[0],pc[1],pc[2]);
     }
   }
+  else if(anim.mode==='idleAct'){updateIdleBehavior(t);}
+  else if(anim.mode==='come'){
+    anim.t+=0.016;var ck=Math.min(1,anim.t);var ce=ck*ck*(3-2*ck);
+    g.position.lerpVectors(anim.from,anim.to,ce);
+    var arc=(current===PETS.bird?1.1:current===PETS.goldfish?0.25:0.35);
+    g.position.y=anim.from.y+(anim.to.y-anim.from.y)*ce+Math.sin(ck*Math.PI)*arc+
+      (current===PETS.rabbit?Math.abs(Math.sin(t*3))*0.18:0);
+    var cdx=anim.to.x-anim.from.x,cdz=anim.to.z-anim.from.z;
+    if(Math.abs(cdx)+Math.abs(cdz)>0.05)g.rotation.y=Math.atan2(-cdz,cdx);
+    if(p.legs)p.legs.forEach(function(l,i){l.rotation.z=Math.sin(t*3.4+(i%2)*Math.PI)*0.5;});
+    if(p.wingL&&(current===PETS.bird)){var cf=Math.sin(t*7)*0.95;p.wingL.rotation.x=cf;p.wingR.rotation.x=-cf;}
+    if(p.tail)p.tail.rotation.y=Math.sin(t*2.2)*0.65;
+    if(ck>=1){restorePetPose();g.position.copy(anim.to);anim.mode='idle';setActionsBusy(false);
+      crySound();fxHeartsBurst(g.position.clone());say(current.happyVoice);}
+  }
   else if(anim.mode==='wander'||anim.mode==='go'){
-    anim.t+=anim.mode==='go'?0.0075:0.010;
+    anim.t+=anim.mode==='go'?0.012:0.014;
     var k=Math.min(1,anim.t);
     g.position.lerpVectors(anim.from,anim.to,k);
     var hop=current===PETS.hamster?Math.abs(Math.sin(t*2.2))*0.09:Math.abs(Math.sin(t*1.8))*0.05;
@@ -1450,7 +1581,7 @@ function animatePet(){
     }
   }
   else if(anim.mode==='hop'){
-    anim.t+=0.03;var hk=Math.min(1,anim.t);
+    anim.t+=0.045;var hk=Math.min(1,anim.t);
     g.position.lerpVectors(anim.from,anim.to,hk);
     g.position.y+=Math.sin(hk*Math.PI)*0.85;
     if(p.wingL){var fl=Math.sin(t*6)*0.85;p.wingL.rotation.x=fl;p.wingR.rotation.x=-fl;}
@@ -1458,7 +1589,7 @@ function animatePet(){
     if(hk>=1){anim.mode='idle';if(p.wingL){p.wingL.rotation.x=0;p.wingR.rotation.x=0;}}
   }
   else if(anim.mode==='fly'){
-    anim.t+=0.011;var fk=Math.min(1,anim.t);
+    anim.t+=0.016;var fk=Math.min(1,anim.t);
     var ang=fk*Math.PI*4.2;
     g.position.set(Math.cos(ang)*3.4,4.4+Math.sin(fk*Math.PI*2)*0.9,Math.sin(ang)*2.1);
     g.rotation.y=-ang;
@@ -1470,7 +1601,7 @@ function animatePet(){
     }
   }
   else if(anim.mode==='park'){
-    anim.t+=0.0026;var pk=Math.min(1,anim.t);
+    anim.t+=0.0038;var pk=Math.min(1,anim.t);
     var px=-8.5+pk*17;
     var pz=0.6+Math.sin(pk*Math.PI*3)*0.85;
     var sniff=(Math.sin(pk*Math.PI*6)>0.86);
@@ -1493,7 +1624,7 @@ function animatePet(){
     }
   }
   else if(anim.mode==='flyRoom'){
-    anim.t+=0.0022;var fk=Math.min(1,anim.t);
+    anim.t+=0.0032;var fk=Math.min(1,anim.t);
     var ang=fk*Math.PI*4.4;
     var rad=5.6*Math.sin(Math.min(1,fk*3)*Math.PI/2)*Math.sin(Math.min(1,(1-fk)*3)*Math.PI/2)+0.4;
     var fx=Math.cos(ang)*rad, fz=Math.sin(ang)*rad*0.72;
@@ -1515,7 +1646,7 @@ function animatePet(){
     }
   }
   else if(anim.mode==='act'){
-    anim.t+=0.0030;var a=anim.action;
+    anim.t+=0.0048;var a=anim.action;
     updateActionFx(a,g,t);
     if(a.id==='food'&&current===PETS.goldfish){
       if(frame%9===0)spawnPellet(g.position);
@@ -1554,11 +1685,11 @@ function animatePet(){
       if(p.tongue)p.tongue.scale.set(1.5,0.4,0.8);
     }else if(a.id==='hand'){
       var hand=buildHand();hand.visible=true;
-      var hp=Math.min(1,anim.t*2.2);
+      var hp=Math.min(1,anim.t*3.2);
       var ease=1-Math.pow(1-hp,3);
       hand.position.set(anim.to.x-0.2,anim.to.y+1.5+(1-ease)*7,anim.to.z);
       hand.rotation.y=0;
-      var hop=Math.max(0,Math.min(1,(anim.t-0.3)*2.4));
+      var hop=Math.max(0,Math.min(1,(anim.t-0.16)*3.0));
       var landY=anim.to.y+2.05; // 手のひらの上
       if(hop<1){
         g.position.y=anim.to.y+Math.sin(hop*Math.PI*0.5)*2.05+Math.sin(hop*Math.PI)*0.35;
@@ -1698,16 +1829,16 @@ function clearActionFx(){
   if(handMesh)handMesh.visible=false;
   splashes.forEach(function(sp){scene.remove(sp.m);});splashes=[];
   pellets.forEach(function(pl){scene.remove(pl.m);});pellets=[];
-  anim.mode='idle';anim.action=null;anim.t=0;
+  anim.mode='idle';anim.action=null;anim.t=0;idleKind=null;setActionsBusy(false);
 }
 function makeProp(kind){
   if(fxPropKind===kind&&fxProp)return fxProp;
   clearFxProp();fxPropKind=kind;
   var g=new THREE.Group();fxProp=g;scene.add(g);
   if(kind==='brush'){
-    var handle=cyl(0.09,0.11,1.15,0xb5763a,0,0.55,0,g);handle.rotation.z=0.5;
-    box(0.95,0.22,0.5,0xe8843a,0.28,0,0,g);
-    for(var i=0;i<7;i++)box(0.09,0.3,0.42,0xfff3d6,-0.08+i*0.12,-0.24,0,g);
+    cyl(0.09,0.11,1.15,0xb5763a,0,0.72,0,g); // 持ち手は真ん中からまっすぐ
+    box(0.95,0.22,0.5,0xe8843a,0,0.05,0,g);
+    for(var i=0;i<7;i++)box(0.09,0.3,0.42,0xfff3d6,-0.36+i*0.12,-0.2,0,g);
   }else if(kind==='spray'){
     cyl(0.34,0.38,1.05,0x7ec8f8,0,0,0,g);                 // ボトル
     cyl(0.13,0.13,0.34,0xffffff,0,0.68,0,g);               // 首
@@ -1715,9 +1846,9 @@ function makeProp(kind){
     var trig=box(0.14,0.55,0.16,0x3a7bd5,0.28,0.62,0,g);trig.rotation.z=0.45; // レバー
     ball(0.3,0xbfe8ff,0,-0.18,0,g,1,1.25,1);               // 中の水
   }else if(kind==='broom'){
-    var stick=cyl(0.06,0.06,2.3,0xb5763a,0,1.05,0,g);stick.rotation.z=0.42;
-    box(0.85,0.5,0.3,0xf2c14e,-0.48,-0.18,0,g);
-    for(var j=0;j<6;j++)box(0.1,0.42,0.26,0xe8a83a,-0.8+j*0.13,-0.55,0,g);
+    cyl(0.06,0.06,2.3,0xb5763a,0,1.05,0,g); // 棒はブラシの真ん中にまっすぐ接続
+    box(0.85,0.42,0.3,0xf2c14e,0,-0.28,0,g);
+    for(var j=0;j<6;j++)box(0.1,0.4,0.26,0xe8a83a,-0.32+j*0.13,-0.66,0,g);
   }else if(kind==='ball'){
     ball(0.56,current===PETS.cat?0xff5c8a:0xffd93d,0,0,0,g);
     var band=new THREE.Mesh(new THREE.TorusGeometry(0.56,0.07,8,28),mat(0xffffff,0.6));
@@ -1781,7 +1912,7 @@ function updateActionFx(a,g,t){
     var brush=makeProp('brush');
     var stroke=Math.sin(t*2.6);
     brush.position.copy(pos).add(fwd.clone().multiplyScalar(stroke*0.55));
-    brush.position.y=pos.y+tall+0.18+Math.abs(Math.cos(t*2.6))*0.12;
+    brush.position.y=pos.y+tall+0.38+Math.abs(Math.cos(t*2.6))*0.1;
     brush.rotation.y=-g.rotation.y;
     brush.rotation.z=stroke*0.22;
     if(frame%12===0)spawnFx('spark',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*1.2,tall+0.25,(Math.random()-0.5)*1.2)),
@@ -1797,7 +1928,7 @@ function updateActionFx(a,g,t){
     var broom=makeProp('broom');
     var side=new THREE.Vector3(-fwd.z,0,fwd.x);
     broom.position.copy(pos).add(side.multiplyScalar(1.5)).add(fwd.clone().multiplyScalar(Math.sin(t*3)*0.55));
-    broom.position.y=pos.y+0.75;
+    broom.position.y=pos.y+0.88;
     broom.rotation.z=Math.sin(t*3)*0.3;
     if(frame%9===0)spawnFx('spark',pos.clone().add(new THREE.Vector3((Math.random()-0.5)*3.2,0.7+Math.random()*0.8,(Math.random()-0.5)*3.2)),
       new THREE.Vector3(0,0.03,0),46,0.1);
@@ -2013,6 +2144,17 @@ function endP(e){
       say(marks[Math.floor(Math.random()*marks.length)]);
       affection=Math.min(100,affection+0.8);updateSub();
       if(pet.parts.tail)pet.parts.tail.rotation.y+=0.8;
+    }else if(!actionsBusy){
+      // 好きなところをタップ → 口笛で呼んで、そこへ来る
+      var floorY=current.home==='room'?0:current===PETS.goldfish?2.7:current===PETS.bird?3.32:current===PETS.beetle?1.35:0.95;
+      var ndc=new THREE.Vector2((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);
+      var ray=new THREE.Raycaster();ray.setFromCamera(ndc,camera);
+      var hit=new THREE.Vector3();
+      if(ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-floorY),hit)){
+        var bx=current.home==='room'?6.6:3.7,bz=current.home==='room'?4.6:2.2;
+        hit.x=Math.max(-bx,Math.min(bx,hit.x));hit.z=Math.max(-bz,Math.min(bz,hit.z));hit.y=floorY;
+        whistleTo(hit);
+      }
     }
   }
   tapStart=null;
@@ -2071,6 +2213,15 @@ window.PETGAME={
   audio:function(){return {state:AC?AC.state:null,bgmTimer:!!bgmTimer,bgmMode:bgmMode,hidden:document.hidden};},
   fx:function(){return {parts:fxParts.length,prop:fxPropKind,mode:anim.mode,
     action:anim.action?anim.action.id:null,hand:!!(handMesh&&handMesh.visible),splashes:splashes.length,pellets:pellets.length};},
+  state:function(){return {mode:anim.mode,idleKind:idleKind,busy:actionsBusy,
+    pos:pet?[pet.group.position.x,pet.group.position.y,pet.group.position.z]:null,
+    name:document.getElementById('nameInput').value,breed:chosenVariant?chosenVariant.breed:null,
+    creditVisible:!!document.getElementById('credit')&&document.getElementById('select').style.display!=='none',
+    homeDisplay:(document.getElementById('homeBtn')||{style:{display:'none'}}).style.display};},
+  step:function(n){for(var i=0;i<(n||1);i++){frame++;animatePet();updateFx();}return PETGAME.state();},
+  forceIdle:function(kind){idleTimer=99999;return startIdleBehavior(kind);},
+  whistle:function(x,z){var y=current.home==='room'?0:current===PETS.goldfish?2.7:current===PETS.bird?3.32:current===PETS.beetle?1.35:0.95;
+    return whistleTo(new THREE.Vector3(x,y,z));},
   select:function(k){startPet(k);},
   start:function(){document.getElementById('startBtn').click();},
   act:function(id){var a=current&&current.actions.filter(function(x){return x.id===id;})[0];
@@ -2088,7 +2239,5 @@ if(demoPet&&PETS[demoPet]){startPet(demoPet);
   if(dv>=0&&VARIANTS[demoPet][dv]){chosenVariant=VARIANTS[demoPet][dv];buildSceneAndPet(demoPet);}if(location.search.indexOf('setup')<0)document.getElementById('startBtn').click();}
 })();
 </script>
-<a href="index.html" aria-label="ポータルへもどる" style="position:fixed;right:12px;top:calc(56px + env(safe-area-inset-top,0px));z-index:99;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.94);display:flex;align-items:center;justify-content:center;font-size:23px;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,.16)">🏠</a>
-<div style="position:fixed;left:14px;top:calc(160px + env(safe-area-inset-top,0px));z-index:99;font-size:11px;font-weight:bold;color:#8a7a68;background:rgba(255,255,255,.72);border-radius:999px;padding:3px 9px;pointer-events:none">製作:Studio KSMRS</div>
 </body>
 </html>
